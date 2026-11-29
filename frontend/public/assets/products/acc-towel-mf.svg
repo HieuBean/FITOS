@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450" width="600" height="450">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#222920"/>
+      <stop offset="100%" stop-color="#111510"/>
+    </linearGradient>
+    <radialGradient id="studioGlow" cx="50%" cy="44%" r="48%">
+      <stop offset="0%" stop-color="#D7FF3F" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#D7FF3F" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="floorShadow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#000000" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="shine" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.28"/>
+      <stop offset="35%" stop-color="#FFFFFF" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.22"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="600" height="450" fill="url(#bgGrad)"/>
+  <circle cx="300" cy="200" r="220" fill="url(#studioGlow)"/>
+  <ellipse cx="300" cy="392" rx="145" ry="20" fill="url(#floorShadow)"/>
+
+  <!-- Subtle studio podium line -->
+  <line x1="70" y1="392" x2="530" y2="392" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="1.5"/>
+
+  
+  <!-- Rolled & Folded Microfiber Gym Towel with FITOS Belly Band -->
+  <rect x="155" y="245" width="290" height="84" rx="28" fill="#3A4734" stroke="#53644B" stroke-width="2"/>
+  <rect x="170" y="176" width="260" height="86" rx="28" fill="#4A5A42" stroke="#687D5E" stroke-width="2"/>
+  <!-- Spiral roll ends -->
+  <circle cx="204" cy="219" r="28" fill="#313C2C" stroke="#7A916E" stroke-width="3"/>
+  <circle cx="204" cy="219" r="14" fill="none" stroke="#7A916E" stroke-width="2.5"/>
+  <!-- Woven Brand Band around towel -->
+  <rect x="266" y="168" width="96" height="166" rx="10" fill="#171A16" stroke="#D7FF3F" stroke-width="2"/>
+  <text x="314" y="242" font-family="system-ui, Arial, sans-serif" font-size="20" font-weight="900" fill="#D7FF3F" text-anchor="middle">FITOS</text>
+  <text x="314" y="264" font-family="system-ui, Arial, sans-serif" font-size="10" font-weight="700" fill="#ECEDE6" text-anchor="middle">MICROFIBER</text>
+  <text x="314" y="282" font-family="system-ui, Arial, sans-serif" font-size="10" font-weight="700" fill="#A8ADA2" text-anchor="middle">QUICK-DRY 80×40</text>
+
+
+  <!-- Bottom studio spec pill -->
+  <g transform="translate(300, 424)">
+    <rect x="-115" y="-13" width="230" height="24" rx="12" fill="#111310" fill-opacity="0.72" stroke="#FFFFFF" stroke-opacity="0.14"/>
+    <text x="0" y="3" font-family="system-ui, -apple-system, Arial, sans-serif" font-size="11" font-weight="700" fill="#ECEDE6" text-anchor="middle" letter-spacing="0.6">KHĂN TẬP MICROFIBER THẤM HÚT NHANH</text>
+  </g>
+</svg>

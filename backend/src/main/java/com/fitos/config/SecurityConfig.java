@@ -59,7 +59,8 @@ public class SecurityConfig {
                     "/swagger-ui.html",
                     "/actuator/**"
                 ).permitAll()
-                .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/studios").permitAll()
+                .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/studios", "/api/public/product-images/**").permitAll()
+                .requestMatchers("/api/public/storefront/**").permitAll()
                 // Trang marketing công khai: bảng giá, thời khoá biểu lớp, danh sách buổi học.
                 // /api/sessions cần thiết để trang /classes hiển thị lịch mà không cần đăng nhập.
                 .requestMatchers(org.springframework.http.HttpMethod.GET,

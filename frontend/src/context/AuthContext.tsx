@@ -141,7 +141,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       sessionStorage.removeItem('fitos_user');
       setUser(null);
       setToken(null);
-      router.push('/login');
+      if (typeof window !== 'undefined' && window.location.pathname === '/') {
+        router.refresh();
+      } else {
+        router.push('/login');
+      }
     }
   };
 

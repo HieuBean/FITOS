@@ -50,6 +50,7 @@ public final class OrderDtos {
             BigDecimal taxAmount,
             BigDecimal totalAmount,
             String discountCode,
+            String discountReason,
             String notes,
             List<OrderItemResponse> items,
             Instant createdAt,

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 const frontend = process.env.FITOS_TEST_FRONTEND_URL ?? 'http://127.0.0.1:3000';
+const backend = process.env.FITOS_DEMO_BACKEND_URL ?? 'http://127.0.0.1:18081/api';
 const credentials = JSON.parse(readFileSync(path.resolve('..', '.dsh', 'demo-accounts.json'), 'utf8'));
 
 test.beforeEach(() => test.skip(process.env.FITOS_ROLE_SEPARATION_TEST !== '1', 'Local demo test only'));
@@ -98,7 +99,7 @@ test('statistics has four tabs with filters, result tables and export actions', 
   await page.goto(`${frontend}/dashboard/reports`);
   const report = page.getByRole('main', { name: 'Trang báo cáo thống kê' });
   const tabs = report.getByRole('tablist', { name: 'Các mục thống kê' });
-  await expect(tabs.getByRole('tab')).toHaveCount(4);
+  await expect(tabs.getByRole('tab')).toHaveCount(5);
   await expect(report.getByRole('tab', { name: 'Theo ngày' })).toHaveAttribute('aria-selected', 'true');
   await expect(report.getByRole('button', { name: 'Thống kê' })).toBeVisible();
   await expect(report.getByRole('button', { name: 'Xuất Excel' })).toBeVisible();
@@ -127,16 +128,16 @@ test('date statistics returns paged sale and purchase documents and available ye
   await loginManager(page);
   const token = await page.evaluate(() => sessionStorage.getItem('fitos_access_token'));
   const headers = { Authorization: `Bearer ${token}` };
-  const years = await page.request.get('http://127.0.0.1:18081/api/analytics/available-years', { headers });
+  const years = await page.request.get(`${backend}/analytics/available-years`, { headers });
   expect(years.ok()).toBeTruthy();
   expect((await years.json()).years).toContain(2026);
-  const transactions = await page.request.get('http://127.0.0.1:18081/api/analytics/transactions?from=2026-01-01&to=2026-11-18&page=0&size=20', { headers });
+  const transactions = await page.request.get(`${backend}/analytics/transactions?from=2026-01-01&to=2026-12-31&page=0&size=100`, { headers });
   expect(transactions.ok()).toBeTruthy();
   const data = await transactions.json();
   expect(data.totalElements).toBeGreaterThan(0);
   expect(data.content.some((row: { type: string }) => row.type === 'PURCHASE')).toBeTruthy();
   expect(data.content.some((row: { type: string }) => row.type === 'POS' || row.type === 'PACKAGE')).toBeTruthy();
-  const purchases = await page.request.get('http://127.0.0.1:18081/api/analytics/transactions?from=2026-01-01&to=2026-11-18&kind=PURCHASE', { headers });
+  const purchases = await page.request.get(`${backend}/analytics/transactions?from=2026-01-01&to=2026-12-31&kind=PURCHASE`, { headers });
   const purchaseData = await purchases.json();
   expect(purchaseData.content.length).toBeGreaterThan(0);
   expect(purchaseData.content.every((row: { type: string }) => row.type === 'PURCHASE')).toBeTruthy();

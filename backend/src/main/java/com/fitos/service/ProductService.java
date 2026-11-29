@@ -132,6 +132,10 @@ public class ProductService {
         validatePrices(req.getSellPrice(), req.getCostPrice());
         requireSalePriceIfActive(req.getIsActive() == null || req.getIsActive(), req.getSellPrice());
 
+        String resolvedImage = (req.getImageUrl() == null || req.getImageUrl().isBlank())
+                ? defaultImageForSku(sku)
+                : req.getImageUrl().trim();
+
         Product product = Product.builder()
                 .studioId(studioId)
                 .categoryId(req.getCategoryId())
@@ -146,7 +150,7 @@ public class ProductService {
                 .stockQuantity(0)
                 .lowStockThreshold(req.getLowStockThreshold() == null ? 5 : req.getLowStockThreshold())
                 .trackInventory(req.getTrackInventory() == null || req.getTrackInventory())
-                .imageUrl(req.getImageUrl())
+                .imageUrl(resolvedImage)
                 .isActive(req.getIsActive() == null || req.getIsActive())
                 .build();
         return toProductResponse(productRepository.save(product), categoryName(studioId, product.getCategoryId()));
@@ -182,7 +186,9 @@ public class ProductService {
         if (req.getVatRate() != null) product.setVatRate(req.getVatRate());
         if (req.getLowStockThreshold() != null) product.setLowStockThreshold(req.getLowStockThreshold());
         if (req.getTrackInventory() != null) product.setTrackInventory(req.getTrackInventory());
-        product.setImageUrl(req.getImageUrl());
+        product.setImageUrl((req.getImageUrl() == null || req.getImageUrl().isBlank())
+                ? defaultImageForSku(sku)
+                : req.getImageUrl().trim());
         if (req.getIsActive() != null) product.setIsActive(req.getIsActive());
 
         return toProductResponse(productRepository.save(product), categoryName(studioId, product.getCategoryId()));
@@ -267,12 +273,42 @@ public class ProductService {
                 .stockQuantity(product.getStockQuantity())
                 .lowStockThreshold(product.getLowStockThreshold())
                 .trackInventory(product.getTrackInventory())
-                .imageUrl(product.getImageUrl())
+                .imageUrl((product.getImageUrl() == null || product.getImageUrl().isBlank())
+                        ? defaultImageForSku(product.getSku())
+                        : product.getImageUrl())
                 .isActive(product.getIsActive())
                 .lowStock(product.isLowStock())
                 .outOfStock(product.isOutOfStock())
                 .createdAt(product.getCreatedAt())
                 .updatedAt(product.getUpdatedAt())
                 .build();
+    }
+
+    public static String defaultImageForSku(String rawSku) {
+        if (rawSku == null || rawSku.isBlank()) {
+            return "/assets/products/default-product.svg";
+        }
+        String sku = rawSku.trim().toUpperCase();
+        return switch (sku) {
+            case "WHEY-CONC-2K" -> "/assets/products/whey-conc-2k.svg";
+            case "WHEY-ISO-18" -> "/assets/products/whey-iso-18.svg";
+            case "CREA-300" -> "/assets/products/crea-300.svg";
+            case "BCAA-300" -> "/assets/products/bcaa-300.svg";
+            case "PREWO-300" -> "/assets/products/prewo-300.svg";
+            case "WAT-AQUA-500" -> "/assets/products/wat-aqua-500.svg";
+            case "DRK-STING-330" -> "/assets/products/drk-sting-330.svg";
+            case "DRK-REVIVE-500" -> "/assets/products/drk-revive-500.svg";
+            case "DRK-C2-500" -> "/assets/products/drk-c2-500.svg";
+            case "ACC-GLOVE-01" -> "/assets/products/acc-glove-01.svg";
+            case "ACC-BELT-4I" -> "/assets/products/acc-belt-4i.svg";
+            case "ACC-BAND-S5" -> "/assets/products/acc-band-s5.svg";
+            case "ACC-SHAKER-600" -> "/assets/products/acc-shaker-600.svg";
+            case "ACC-TOWEL-MF" -> "/assets/products/acc-towel-mf.svg";
+            case "ACC-STRAP-ID" -> "/assets/products/acc-strap-id.svg";
+            case "DEMO-ISO-500" -> "/assets/products/demo-iso-500.svg";
+            case "DEMO-PROTEIN-BAR" -> "/assets/products/demo-protein-bar.svg";
+            case "DEMO-SHAKER-750" -> "/assets/products/demo-shaker-750.svg";
+            default -> "/assets/products/default-product.svg";
+        };
     }
 }

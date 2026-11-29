@@ -57,9 +57,9 @@ LEADS = [
 ]
 
 DEMO_PRODUCTS = [
-    ("DEMO-ISO-500", "Nước điện giải FITOS Demo 500ml", "CHAI", 10000, 18000, 50, 8),
-    ("DEMO-PROTEIN-BAR", "Thanh protein FITOS Demo", "CAI", 18000, 32000, 15, 20),
-    ("DEMO-SHAKER-750", "Bình lắc FITOS Demo 750ml", "CAI", 45000, 79000, 20, 5),
+    ("DEMO-ISO-500", "Nước điện giải FITOS Demo 500ml", "CHAI", 10000, 18000, 50, 8, "/assets/products/demo-iso-500.svg"),
+    ("DEMO-PROTEIN-BAR", "Thanh protein FITOS Demo", "CAI", 18000, 32000, 15, 20, "/assets/products/demo-protein-bar.svg"),
+    ("DEMO-SHAKER-750", "Bình lắc FITOS Demo 750ml", "CAI", 45000, 79000, 20, 5, "/assets/products/demo-shaker-750.svg"),
 ]
 
 
@@ -203,13 +203,14 @@ def main():
         print("Created retail category: FITOS Demo")
     products = {product["sku"]: product for product in get("/retail/products?size=100&activeOnly=false", token)["content"]}
     stock_movements = get("/retail/inventory/movements?size=100", token)["content"]
-    for sku, name, unit, cost, price, quantity, threshold in DEMO_PRODUCTS:
+    for sku, name, unit, cost, price, quantity, threshold, image_url in DEMO_PRODUCTS:
         product = products.get(sku)
         if product is None:
             product = post("/retail/products", {
                 "sku": sku, "name": name, "categoryId": demo_category["id"],
                 "unit": unit, "costPrice": cost, "sellPrice": price,
                 "lowStockThreshold": threshold, "trackInventory": True,
+                "imageUrl": image_url,
             }, token)
             products[sku] = product
             print(f"Created retail product: {sku}")

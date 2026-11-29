@@ -5,6 +5,13 @@ async function mockApi(page: Page, role: 'MEMBER' | 'MANAGER') {
     const path = new URL(route.request().url()).pathname;
     let body: unknown = {};
     if (path.endsWith('/studios')) body = [{ id: 1, name: 'FITOS Studio' }];
+    if (path.endsWith('/public/storefront/catalog')) body = {
+      studioId: 1,
+      categories: [],
+      products: [],
+      plans: [],
+      promotions: [],
+    };
     if (path.endsWith('/auth/login')) body = {
       accessToken: 'test-access-token',
       refreshToken: 'test-refresh-token',
@@ -62,7 +69,7 @@ for (const role of ['MEMBER', 'MANAGER'] as const) {
     await page.locator('input[type="email"]').fill('user@fitos.test');
     await page.locator('input[type="password"]').fill('Password123');
     await page.locator('button[type="submit"]').click();
-    await expect(page).toHaveURL(role === 'MEMBER' ? /\/dashboard\/member$/ : /\/dashboard$/);
+    await expect(page).toHaveURL(role === 'MEMBER' ? /\/$/ : /\/dashboard$/);
     await expect(page.locator('h1').first()).toBeVisible();
   });
 }
@@ -85,8 +92,8 @@ test('AI chat chỉ gửi câu hỏi; hồ sơ thể lực lấy ở backend', a
   await page.locator('input[type="email"]').fill('user@fitos.test');
   await page.locator('input[type="password"]').fill('Password123');
   await page.locator('button[type="submit"]').click();
-  await expect(page).toHaveURL(/\/dashboard\/member$/);
-  await page.goto('/dashboard/member/ai-coach');
+  await expect(page).toHaveURL(/\/$/);
+  await page.goto('/?tab=ai-coach');
   await page.locator('input[placeholder*="HLV AI"]').fill('Tôi nên khởi động thế nào?');
   const requestPromise = page.waitForRequest((request) => request.url().endsWith('/api/ai/chat'));
   await page.getByRole('button', { name: 'Gửi' }).click();
@@ -109,6 +116,6 @@ test('Member Home hiển thị hoạt động thật từ API', async ({ page })
   await page.locator('input[type="email"]').fill('user@fitos.test');
   await page.locator('input[type="password"]').fill('Password123');
   await page.locator('button[type="submit"]').click();
-  await expect(page).toHaveURL(/\/dashboard\/member$/);
-  await expect(page.getByText('Điểm danh lớp Yoga')).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByText(/Điểm danh lớp Yoga/)).toBeVisible();
 });

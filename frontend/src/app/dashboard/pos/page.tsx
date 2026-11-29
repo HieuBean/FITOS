@@ -8,15 +8,20 @@ import { formatCurrency } from '@/lib/contracts';
 import {
   CartLine,
   CategoryDto,
+  PricingPreviewDto,
   ProductDto,
+  PromotionDto,
   PAYMENT_METHODS,
   UNIT_LABELS,
   createRetailOrder,
   getProductByBarcode,
   getReceipt,
   listCategories,
+  listPromotions,
   lowStock,
+  previewPricing,
   quickCustomer,
+  resolveImageUrl,
   searchProducts,
   ReceiptDto,
   LowStockDto,
@@ -32,6 +37,9 @@ interface CustomerOption {
   id: number;
   fullName: string;
   phone?: string | null;
+  isVip?: boolean;
+  vipLabel?: string;
+  totalSpent?: number;
 }
 
 function newCartLine(product: ProductDto, quantity = 1): CartLine {
@@ -81,8 +89,11 @@ function PosScreen() {
   const [showNewCustomer, setShowNewCustomer] = useState(false);
   const [newCustomer, setNewCustomer] = useState({ fullName: '', phone: '' });
 
-  // ---- thanh toán ----------------------------------------------------------
+  // ---- thanh toán & khuyến mãi ---------------------------------------------
   const [discountAmount, setDiscountAmount] = useState('');
+  const [discountCode, setDiscountCode] = useState('');
+  const [promotions, setPromotions] = useState<PromotionDto[]>([]);
+  const [pricingPreview, setPricingPreview] = useState<PricingPreviewDto | null>(null);
   const [paymentMethod, setPaymentMethod] = useState('CASH');
   const [cashReceived, setCashReceived] = useState('');
   const [notes, setNotes] = useState('');
@@ -129,6 +140,7 @@ function PosScreen() {
   useEffect(() => {
     listCategories().then(setCategories).catch(() => setCategories([]));
     lowStock().then(setLowStockItems).catch(() => setLowStockItems([]));
+    listPromotions(false).then(setPromotions).catch(() => setPromotions([]));
   }, []);
 
   useEffect(() => {
@@ -240,6 +252,8 @@ function PosScreen() {
     setCart([]);
     setCustomer(null);
     setDiscountAmount('');
+    setDiscountCode('');
+    setPricingPreview(null);
     setCashReceived('');
     setNotes('');
     setPaymentMethod('CASH');
@@ -264,7 +278,14 @@ function PosScreen() {
         });
         const list = Array.isArray(data) ? data : data?.content ?? [];
         setCustomerOptions(
-          list.map((c: any) => ({ id: c.id, fullName: c.fullName, phone: c.phone })),
+          list.map((c: any) => ({
+            id: c.id,
+            fullName: c.fullName,
+            phone: c.phone,
+            isVip: Boolean(c.isVip),
+            vipLabel: c.vipLabel,
+            totalSpent: Number(c.totalSpent || 0),
+          })),
         );
       } catch {
         setCustomerOptions([]);
@@ -297,13 +318,51 @@ function PosScreen() {
     }
   };
 
-  // ---- tính tiền -----------------------------------------------------------
+  // ---- tính tiền & preview khuyến mãi --------------------------------------
   const subtotal = useMemo(
     () => cart.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0),
     [cart],
   );
-  const discount = Math.min(Number(discountAmount) || 0, subtotal);
-  const total = Math.max(subtotal - discount, 0);
+  const totalQty = useMemo(
+    () => cart.reduce((sum, l) => sum + l.quantity, 0),
+    [cart],
+  );
+
+  useEffect(() => {
+    if (subtotal <= 0) {
+      setPricingPreview(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const res = await previewPricing({
+          customerId: customer?.id ?? null,
+          subtotal,
+          totalQuantity: Math.max(1, totalQty),
+          discountCode: discountCode.trim() || null,
+          manualDiscountAmount: Number(discountAmount) > 0 ? Number(discountAmount) : null,
+        });
+        if (!cancelled) setPricingPreview(res);
+      } catch (err: any) {
+        if (!cancelled && discountCode.trim()) {
+          setBanner({
+            kind: 'error',
+            text: err?.response?.data?.message || `Không áp dụng được mã "${discountCode}"`,
+          });
+          setDiscountCode('');
+        }
+      }
+    }, 180);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [subtotal, totalQty, customer?.id, discountCode, discountAmount]);
+
+  const manualDisc = Math.min(Number(discountAmount) || 0, subtotal);
+  const discount = pricingPreview ? Number(pricingPreview.totalDiscount) : manualDisc;
+  const total = pricingPreview ? Number(pricingPreview.finalAmount) : Math.max(subtotal - manualDisc, 0);
   const vatTotal = useMemo(
     () =>
       cart.reduce((sum, l) => {
@@ -368,7 +427,8 @@ function PosScreen() {
       const order = await createRetailOrder({
         customerId: customer.id,
         items: cart.map((l) => ({ productId: l.productId, quantity: l.quantity })),
-        discountAmount: discount > 0 ? discount : undefined,
+        discountAmount: Number(discountAmount) > 0 ? Number(discountAmount) : undefined,
+        discountCode: discountCode.trim() || undefined,
         paymentMethod,
         cashReceived: paymentMethod === 'CASH' ? Number(cashReceived) || total : undefined,
         notes: notes.trim() || undefined,
@@ -422,10 +482,10 @@ function PosScreen() {
           </div>
           <div className="flex items-center gap-2">
             <Link
-              href="/dashboard/retail"
+              href="/dashboard/purchase-receipts"
               className="h-11 px-4 inline-flex items-center rounded-lg border border-[#DADCD3] bg-white text-sm font-semibold text-[#111310] hover:bg-[#F5F5F0]"
             >
-              Hàng hoá &amp; tồn kho
+              Phiếu nhập hàng
             </Link>
             <Link
               href="/dashboard/retail-orders"
@@ -532,6 +592,7 @@ function PosScreen() {
             <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
               {visibleProducts.map((p) => {
                 const inCart = cart.find((l) => l.productId === p.id)?.quantity ?? 0;
+                const imgSrc = resolveImageUrl(p.imageUrl);
                 return (
                   <button
                     key={p.id}
@@ -539,18 +600,24 @@ function PosScreen() {
                     onClick={() => addProduct(p)}
                     disabled={p.outOfStock}
                     aria-label={`Thêm ${p.name} vào giỏ, giá ${formatCurrency(Number(p.sellPrice))}`}
-                    className={`relative text-left rounded-xl border bg-white p-3 min-h-[112px] flex flex-col justify-between transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#526B00] ${
+                    className={`relative text-left rounded-xl border bg-white p-3 min-h-[156px] flex flex-col justify-between transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#526B00] ${
                       p.outOfStock
                         ? 'border-[#DADCD3] opacity-50 cursor-not-allowed'
                         : 'border-[#DADCD3] hover:border-[#526B00] hover:bg-[#F9FFDF]'
                     }`}
                   >
                     {inCart > 0 && (
-                      <span className="absolute top-2 right-2 min-w-[20px] h-5 px-1 rounded-full bg-[#111310] text-white text-[11px] font-bold flex items-center justify-center">
+                      <span className="absolute top-2 right-2 z-10 min-w-[20px] h-5 px-1 rounded-full bg-[#111310] text-white text-[11px] font-bold flex items-center justify-center">
                         {inCart}
                       </span>
                     )}
                     <div>
+                      {imgSrc && (
+                        <div className="mb-2 h-20 w-full rounded-lg bg-[#F5F5F0] overflow-hidden">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={imgSrc} alt={p.name} className="h-full w-full object-cover" />
+                        </div>
+                      )}
                       <p className="text-[11px] font-semibold uppercase tracking-wide text-[#526B00] truncate">
                         {p.categoryName || p.sku}
                       </p>
@@ -585,9 +652,16 @@ function PosScreen() {
               {customer ? (
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#5E625A]">
-                      Khách hàng
-                    </p>
+                    <div className="flex items-center gap-1.5">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#5E625A]">
+                        Khách hàng
+                      </p>
+                      {(pricingPreview?.customerVip?.isVip || customer.isVip) && (
+                        <span className="rounded bg-[#171A16] px-2 py-0.5 text-[10px] font-bold text-[#D7FF3F]">
+                          👑 {pricingPreview?.customerVip?.vipLabel || customer.vipLabel || 'KH VIP'}
+                        </span>
+                      )}
+                    </div>
                     <p className="mt-1 text-sm font-bold text-[#111310] truncate">{customer.fullName}</p>
                     {customer.phone && <p className="text-xs text-[#5E625A]">{customer.phone}</p>}
                   </div>
@@ -626,6 +700,11 @@ function PosScreen() {
                             className="w-full text-left px-3 py-2 text-sm hover:bg-[#F5F5F0]"
                           >
                             <span className="font-semibold text-[#111310]">{c.fullName}</span>
+                            {c.isVip && (
+                              <span className="ml-1.5 rounded bg-[#171A16] px-1.5 py-0.5 text-[10px] font-bold text-[#D7FF3F]">
+                                👑 VIP
+                              </span>
+                            )}
                             {c.phone && <span className="ml-2 text-xs text-[#5E625A]">{c.phone}</span>}
                           </button>
                         </li>
@@ -714,16 +793,55 @@ function PosScreen() {
               )}
             </div>
 
-            {/* Tổng kết + thanh toán */}
+            {/* Tổng kết + Khuyến mãi + Giá trước/sau giảm + Thanh toán */}
             <div className="border-t border-[#DADCD3] p-4 space-y-3">
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-[#5E625A]">Tạm tính</span>
-                <span className="font-bold text-[#111310]">{formatCurrency(subtotal)}</span>
+              {/* Chọn nhanh Voucher / Mã giảm giá */}
+              <div>
+                <label htmlFor="pos-voucher" className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#5E625A]">
+                  Mã giảm giá / Voucher
+                </label>
+                <div className="mt-1 flex gap-1.5">
+                  <input
+                    id="pos-voucher"
+                    value={discountCode}
+                    onChange={(e) => setDiscountCode(e.target.value.toUpperCase())}
+                    placeholder="VD: FITOS10, VIP15, COMBO5"
+                    className="flex-1 h-10 px-3 rounded-lg border border-[#DADCD3] bg-white text-xs font-bold uppercase focus:outline-none focus:ring-2 focus:ring-[#526B00]"
+                  />
+                  {discountCode && (
+                    <button
+                      type="button"
+                      onClick={() => setDiscountCode('')}
+                      className="h-10 px-2.5 rounded-lg border border-[#DADCD3] text-xs font-semibold text-[#5E625A]"
+                    >
+                      Bỏ
+                    </button>
+                  )}
+                </div>
+                {promotions.filter((p) => !p.autoApply).length > 0 && (
+                  <div className="mt-1.5 flex flex-wrap gap-1">
+                    {promotions.filter((p) => !p.autoApply).map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => setDiscountCode((cur) => (cur === p.code ? '' : p.code))}
+                        title={p.ruleSummary}
+                        className={`rounded-md px-2 py-1 text-[10px] font-bold border ${
+                          discountCode === p.code
+                            ? 'bg-[#171A16] text-[#D7FF3F] border-[#171A16]'
+                            : 'bg-[#FAFBF8] text-[#111310] border-[#DADCD3] hover:bg-[#F3F9E1]'
+                        }`}
+                      >
+                        {p.vipOnly ? `👑 ${p.code}` : p.code}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div>
                 <label htmlFor="pos-discount" className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#5E625A]">
-                  Giảm giá (VND)
+                  Giảm giá thêm tại quầy (VND)
                 </label>
                 <input
                   id="pos-discount"
@@ -737,13 +855,26 @@ function PosScreen() {
                 />
               </div>
 
-              <p className="text-[11px] text-[#5E625A]">
-                Trong đó VAT: {formatCurrency(vatTotal)} (giá đã bao gồm thuế)
-              </p>
-
-              <div className="flex items-center justify-between border-t border-[#DADCD3] pt-2">
-                <span className="text-sm font-bold text-[#111310]">Tổng cộng</span>
-                <span className="text-lg font-black text-[#111310]">{formatCurrency(total)}</span>
+              <div className="rounded-xl bg-[#F9FAF6] border border-[#DADCD3] p-3 space-y-1.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-[#5E625A]">Giá trước giảm (Tạm tính):</span>
+                  <span className={discount > 0 ? 'line-through text-[#5E625A] font-semibold' : 'font-bold text-[#111310]'}>
+                    {formatCurrency(subtotal)}
+                  </span>
+                </div>
+                {pricingPreview?.breakdown.map((b, idx) => (
+                  <div key={idx} className="flex items-center justify-between text-xs text-emerald-700">
+                    <span className="truncate pr-2">• {b.label}</span>
+                    <span className="font-bold shrink-0">−{formatCurrency(b.amount)}</span>
+                  </div>
+                ))}
+                <p className="text-[11px] text-[#5E625A]">
+                  Trong đó VAT: {formatCurrency(vatTotal)} (giá đã bao gồm thuế)
+                </p>
+                <div className="flex items-center justify-between border-t border-[#DADCD3] pt-2">
+                  <span className="text-sm font-bold text-[#111310]">Giá sau giảm:</span>
+                  <span className="text-lg font-black text-[#111310]">{formatCurrency(total)}</span>
+                </div>
               </div>
 
               {/* Phương thức */}
@@ -917,21 +1048,28 @@ function PosScreen() {
 
               <div className="mt-3 pt-2 border-t border-dashed border-[#DADCD3] space-y-1 text-xs">
                 <div className="flex justify-between">
-                  <span className="text-[#5E625A]">Tạm tính</span>
+                  <span className="text-[#5E625A]">Giá trước giảm</span>
                   <span className="text-[#111310]">{formatCurrency(Number(receipt.subtotal))}</span>
                 </div>
                 {Number(receipt.discount) > 0 && (
-                  <div className="flex justify-between">
-                    <span className="text-[#5E625A]">Giảm giá</span>
-                    <span className="text-[#111310]">−{formatCurrency(Number(receipt.discount))}</span>
-                  </div>
+                  <>
+                    <div className="flex justify-between">
+                      <span className="text-[#5E625A]">
+                        Giảm giá {receipt.discountCode ? `(${receipt.discountCode})` : ''}
+                      </span>
+                      <span className="text-[#111310]">−{formatCurrency(Number(receipt.discount))}</span>
+                    </div>
+                    {receipt.discountReason && (
+                      <p className="text-[10px] text-[#5E625A]">{receipt.discountReason}</p>
+                    )}
+                  </>
                 )}
                 <div className="flex justify-between">
                   <span className="text-[#5E625A]">VAT (đã gồm)</span>
                   <span className="text-[#111310]">{formatCurrency(Number(receipt.vat))}</span>
                 </div>
                 <div className="flex justify-between text-sm font-black pt-1 border-t border-[#DADCD3]">
-                  <span className="text-[#111310]">TỔNG CỘNG</span>
+                  <span className="text-[#111310]">GIÁ SAU GIẢM</span>
                   <span className="text-[#111310]">{formatCurrency(Number(receipt.total))}</span>
                 </div>
                 <div className="flex justify-between">

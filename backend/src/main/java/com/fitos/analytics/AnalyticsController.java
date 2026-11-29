@@ -58,6 +58,13 @@ public class AnalyticsController {
         return service.overview(from, to, year, fromYear, toYear);
     }
 
+    @GetMapping("/extended-summary")
+    public AnalyticsDtos.ExtendedSummary extendedSummary(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return service.extendedSummary(from, to);
+    }
+
     @GetMapping("/export.xlsx")
     public ResponseEntity<byte[]> exportXlsx(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,

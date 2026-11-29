@@ -30,9 +30,11 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 /**
- * Bán lẻ tại quầy (POS): tạo đơn nhiều dòng hàng hoá, thanh toán, huỷ, trả hàng.
+ * Bán lẻ tại quầy (POS): tạo đơn nhiều dòng hàng hoá, thanh toán, huỷ, trả
+ * hàng.
  *
- * <p>Tất cả thao tác ghi chạy trong một transaction. Sản phẩm được khoá bằng
+ * <p>
+ * Tất cả thao tác ghi chạy trong một transaction. Sản phẩm được khoá bằng
  * {@code PESSIMISTIC_WRITE} theo thứ tự id tăng dần để tránh deadlock và chống
  * bán vượt tồn khi nhiều thu ngân thao tác cùng lúc.
  */
@@ -64,12 +66,27 @@ public class RetailOrderService {
     private final PaymentService paymentService;
     private final UserRepository userRepository;
     private final StudioRepository studioRepository;
+    private final com.fitos.promotion.PromotionService promotionService;
+    private final com.fitos.employee.StudioEmployeeService studioEmployeeService;
 
     // ===================================================================== create
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public RetailOrderResponse createOrder(RetailOrderCreateRequest req) {
+        return createOrderInternal(req, false);
+    }
+
+    /**
+     * Khách hàng tự đặt hàng trên Trang Khách Hàng: đơn luôn ở trạng thái
+     * PENDING_CONFIRMATION chờ nhân viên Studio xác nhận (lưu Mã NV + Tên NV).
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public RetailOrderResponse createCustomerOrder(RetailOrderCreateRequest req) {
+        return createOrderInternal(req, true);
+    }
+
+    private RetailOrderResponse createOrderInternal(RetailOrderCreateRequest req, boolean requireStaffConfirmation) {
         Long studioId = StudioContext.currentStudioId();
-        Long actorId = currentUserId();
+        Long actorId = requireStaffConfirmation ? null : currentUserId();
 
         // 1) Idempotency: cùng clientRequestId trả lại đơn cũ, không tạo mới
         if (req.getClientRequestId() != null && !req.getClientRequestId().isBlank()) {
@@ -194,27 +211,44 @@ public class RetailOrderService {
             }
         }
 
-        BigDecimal discountRate = req.getDiscountCode() == null ? null
-                : DISCOUNT_CODES.get(req.getDiscountCode().trim().toUpperCase());
-        RetailPricing.Result priced = RetailPricing.calculate(
-                pricingLines, req.getDiscountAmount(), discountRate);
+        RetailPricing.Result basePriced = RetailPricing.calculate(pricingLines, BigDecimal.ZERO, null);
+        int totalQty = items.stream().mapToInt(i -> i.getQuantity() == null ? 0 : i.getQuantity()).sum();
+        var promoEval = promotionService.applyAndConsume(
+                studioId,
+                customer.getId(),
+                basePriced.subtotal(),
+                totalQty,
+                req.getDiscountCode(),
+                req.getDiscountAmount());
 
         // 6) Lưu đơn
+        boolean shouldAutoSettle = !requireStaffConfirmation
+                && !Boolean.FALSE.equals(req.getAutoSettle())
+                && req.getPaymentMethod() != null && !req.getPaymentMethod().isBlank();
+
         Order order = Order.builder()
                 .studioId(studioId)
                 .customerId(customer.getId())
                 .orderReference(nextReference("POS"))
                 .orderType("RETAIL")
                 .status("PENDING")
-                .subtotalAmount(priced.subtotal())
-                .discountAmount(priced.discount())
-                .taxAmount(priced.tax())
-                .totalAmount(priced.total())
-                .discountCode(req.getDiscountCode() == null ? null : req.getDiscountCode().trim().toUpperCase())
+                .subtotalAmount(promoEval.originalAmount())
+                .discountAmount(promoEval.totalDiscount())
+                .taxAmount(basePriced.tax())
+                .totalAmount(promoEval.finalAmount())
+                .discountCode(promoEval.appliedCode())
+                .promotionId(promoEval.appliedPromotionId())
+                .discountReason(promoEval.discountReason())
+                .preferredPaymentMethod(req.getPaymentMethod() == null || req.getPaymentMethod().isBlank()
+                        ? null
+                        : req.getPaymentMethod().trim())
                 .notes(req.getNotes())
                 .clientRequestId(req.getClientRequestId() == null || req.getClientRequestId().isBlank()
-                        ? null : req.getClientRequestId().trim())
+                        ? null
+                        : req.getClientRequestId().trim())
                 .createdBy(actorId)
+                .confirmedBy(shouldAutoSettle ? actorId : null)
+                .confirmedAt(shouldAutoSettle ? Instant.now() : null)
                 .build();
         order = orderRepository.save(order);
 
@@ -222,7 +256,7 @@ public class RetailOrderService {
         items.forEach(item -> item.setOrderId(orderId));
         orderItemRepository.saveAll(items);
 
-        // 7) Trừ kho
+        // 7) Trừ kho (giữ hàng cho khách hoặc xuất bán tại quầy)
         for (OrderItem item : items) {
             if ("PRODUCT".equals(item.getItemType())) {
                 Product product = lockedProducts.get(item.getProductId());
@@ -230,11 +264,11 @@ public class RetailOrderService {
             }
         }
 
-        // 8) Thanh toán (nếu có phương thức)
-        if (req.getPaymentMethod() != null && !req.getPaymentMethod().isBlank()) {
+        // 8) Thanh toán ngay tại quầy POS (với đơn khách tự đặt Online thì chờ Nhân
+        // viên xác nhận)
+        if (shouldAutoSettle) {
             settlePayment(order, req.getPaymentMethod(), null, req.getCashReceived(), actorId);
             order = orderRepository.findById(orderId).orElse(order);
-            // Xác nhận các booking vừa giữ chỗ
             for (Booking booking : bookingsToConfirm) {
                 booking.setStatus("CONFIRMED");
                 bookingRepository.save(booking);
@@ -242,6 +276,69 @@ public class RetailOrderService {
         }
 
         return toResponse(order);
+    }
+
+    // =============================================================== confirm order
+    @Transactional
+    public RetailOrderResponse confirmOrder(Long orderId, ConfirmOrderRequest req) {
+        Long studioId = StudioContext.currentStudioId();
+        Long actorId = currentUserId();
+
+        Order order = orderRepository.findByIdAndStudioId(orderId, studioId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng: " + orderId));
+        if ("CANCELLED".equalsIgnoreCase(order.getStatus()) || "REFUNDED".equalsIgnoreCase(order.getStatus())) {
+            throw new BadRequestException("Không thể xác nhận đơn ở trạng thái " + order.getStatus());
+        }
+
+        com.fitos.employee.StudioEmployee emp = studioEmployeeService.resolveRequiredForOrderConfirmation(
+                studioId,
+                req == null ? null : req.getEmployeeName(),
+                req == null ? null : req.getEmployeeId()
+        );
+
+        order.setConfirmedEmployeeId(emp.getId());
+        order.setConfirmedByCode(emp.getEmployeeCode());
+        order.setConfirmedByName(emp.getFullName());
+        if (actorId != null) {
+            order.setConfirmedBy(actorId);
+        }
+        order.setConfirmedAt(Instant.now());
+        if (req != null && req.getNote() != null && !req.getNote().isBlank()) {
+            String noteText = req.getNote().trim();
+            order.setNotes(order.getNotes() == null || order.getNotes().isBlank()
+                    ? noteText
+                    : order.getNotes() + " | XN: " + noteText);
+        }
+        order = orderRepository.save(order);
+
+        if (order.isPending()) {
+            String method = (req != null && req.getPaymentMethod() != null && !req.getPaymentMethod().isBlank())
+                    ? req.getPaymentMethod()
+                    : (order.getPreferredPaymentMethod() != null && !order.getPreferredPaymentMethod().isBlank()
+                            ? order.getPreferredPaymentMethod()
+                            : "BANK_TRANSFER");
+            BigDecimal cash = req != null ? req.getCashReceived() : null;
+            settlePayment(order, method, null, cash, actorId);
+
+            orderItemRepository.findByOrderId(orderId).stream()
+                    .filter(i -> "BOOKING".equals(i.getItemType()) && i.getBookingId() != null)
+                    .forEach(i -> bookingRepository.findById(i.getBookingId()).ifPresent(b -> {
+                        b.setStatus("CONFIRMED");
+                        bookingRepository.save(b);
+                    }));
+        }
+
+        return toResponse(orderRepository.findByIdAndStudioId(orderId, studioId).orElse(order));
+    }
+
+    public record StaffConfirmOption(Long id, String employeeCode, String fullName, String roleLabel) {
+    }
+
+    @Transactional(readOnly = true)
+    public List<StaffConfirmOption> listConfirmingStaff() {
+        return studioEmployeeService.list(false).stream()
+                .map(e -> new StaffConfirmOption(e.id(), e.employeeCode(), e.fullName(), e.position()))
+                .toList();
     }
 
     // ======================================================================= pay
@@ -253,6 +350,11 @@ public class RetailOrderService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn: " + orderId));
         if (!order.isPending()) {
             throw new BadRequestException("Đơn đã ở trạng thái " + order.getStatus() + ", không thu tiền lại");
+        }
+        if (order.getConfirmedBy() == null && actorId != null) {
+            order.setConfirmedBy(actorId);
+            order.setConfirmedAt(Instant.now());
+            order = orderRepository.save(order);
         }
         settlePayment(order, req.getPaymentMethod(), req.getTransactionRef(), req.getCashReceived(), actorId);
 
@@ -268,18 +370,35 @@ public class RetailOrderService {
     }
 
     private void settlePayment(Order order, String method, String transactionRef,
-                               BigDecimal cashReceived, Long actorId) {
+            BigDecimal cashReceived, Long actorId) {
         if ("CASH".equals(method) && cashReceived != null
                 && cashReceived.compareTo(order.getTotalAmount()) < 0) {
             throw new BadRequestException("Tiền khách đưa (" + cashReceived.toPlainString()
                     + ") nhỏ hơn tổng tiền (" + order.getTotalAmount().toPlainString() + ")");
         }
-        com.fitos.dto.commerce.PaymentDtos.PaymentRequest payReq =
-                new com.fitos.dto.commerce.PaymentDtos.PaymentRequest(
-                        order.getId(), method, order.getTotalAmount(), transactionRef);
+
+        var existingPending = paymentRepository.findByOrderIdOrderByCreatedAtDesc(order.getId()).stream()
+                .filter(p -> "PENDING".equalsIgnoreCase(p.getStatus()))
+                .findFirst();
+
+        if (existingPending.isPresent()) {
+            Payment pending = existingPending.get();
+            if (method != null && !method.isBlank() && !method.equals(pending.getPaymentMethod())) {
+                pending.setPaymentMethod(method);
+                paymentRepository.save(pending);
+            }
+            paymentService.callback(new com.fitos.dto.commerce.PaymentDtos.PaymentCallbackRequest(
+                    pending.getTransactionRef(), "SUCCESS", null,
+                    Map.of("source", "STAFF_ORDER_CONFIRM", "confirmedBy", actorId == null ? "unknown" : actorId)));
+            return;
+        }
+
+        com.fitos.dto.commerce.PaymentDtos.PaymentRequest payReq = new com.fitos.dto.commerce.PaymentDtos.PaymentRequest(
+                order.getId(), method, order.getTotalAmount(), transactionRef);
         var payment = paymentService.create(payReq);
 
-        // CASH được PaymentService settle ngay; các phương thức khác cần xác nhận tại quầy
+        // CASH được PaymentService settle ngay; các phương thức khác cần xác nhận tại
+        // quầy
         if (!"CASH".equals(method) && payment != null
                 && !"SUCCESS".equalsIgnoreCase(payment.status())) {
             paymentService.callback(new com.fitos.dto.commerce.PaymentDtos.PaymentCallbackRequest(
@@ -306,8 +425,8 @@ public class RetailOrderService {
 
         for (OrderItem item : orderItemRepository.findByOrderId(orderId)) {
             if ("PRODUCT".equals(item.getItemType())) {
-                productRepository.findByIdWithLock(item.getProductId(), studioId).ifPresent(p ->
-                        inventoryService.restock(studioId, p, item.getQuantity(), orderId, actorId,
+                productRepository.findByIdWithLock(item.getProductId(), studioId)
+                        .ifPresent(p -> inventoryService.restock(studioId, p, item.getQuantity(), orderId, actorId,
                                 InventoryTransaction.Type.CANCEL_RETURN, "Huỷ đơn " + order.getOrderReference()));
             } else if ("BOOKING".equals(item.getItemType())) {
                 if (item.getBookingId() != null) {
@@ -410,8 +529,8 @@ public class RetailOrderService {
 
         // Hoàn kho
         for (OrderItem item : returnItems) {
-            productRepository.findByIdWithLock(item.getProductId(), studioId).ifPresent(p ->
-                    inventoryService.restock(studioId, p, item.getQuantity(), returnOrderId, actorId,
+            productRepository.findByIdWithLock(item.getProductId(), studioId)
+                    .ifPresent(p -> inventoryService.restock(studioId, p, item.getQuantity(), returnOrderId, actorId,
                             InventoryTransaction.Type.RETURN_IN,
                             "Trả hàng từ " + original.getOrderReference()));
         }
@@ -479,8 +598,14 @@ public class RetailOrderService {
         RetailOrderResponse full = toResponse(order);
 
         Studio studio = studioRepository.findById(studioId).orElse(null);
-        String cashierName = order.getCreatedBy() == null ? null
-                : userRepository.findById(order.getCreatedBy()).map(u -> u.getFullName()).orElse(null);
+        String cashierCode = full.getConfirmedByCode();
+        String cashierName = full.getConfirmedByName();
+        if (cashierName == null) {
+            Long staffId = order.getConfirmedBy() != null ? order.getConfirmedBy() : order.getCreatedBy();
+            User staffUser = staffId == null ? null : userRepository.findById(staffId).orElse(null);
+            cashierCode = staffUser != null ? staffUser.resolveEmployeeCode() : null;
+            cashierName = staffUser != null ? staffUser.getFullName() : null;
+        }
 
         return ReceiptResponse.builder()
                 .studioName(studio != null ? studio.getName() : "FITOS")
@@ -488,12 +613,17 @@ public class RetailOrderService {
                 .studioPhone(studio != null ? studio.getPhone() : null)
                 .orderReference(order.getOrderReference())
                 .issuedAt(order.getPaidAt() != null ? order.getPaidAt() : order.getCreatedAt())
+                .cashierCode(cashierCode)
                 .cashierName(cashierName)
                 .customerName(full.getCustomerName())
                 .customerPhone(full.getCustomerPhone())
+                .customerIsVip(full.isCustomerIsVip())
+                .customerVipLabel(full.getCustomerVipLabel())
                 .items(full.getItems())
                 .subtotal(full.getSubtotalAmount())
                 .discount(full.getDiscountAmount())
+                .discountCode(full.getDiscountCode())
+                .discountReason(full.getDiscountReason())
                 .vat(full.getTaxAmount())
                 .total(full.getTotalAmount())
                 .paymentMethod(full.getPaymentMethod())
@@ -535,7 +665,7 @@ public class RetailOrderService {
 
         // Thông tin thanh toán + tiền mặt đã nhận
         var payments = paymentRepository.findByOrderIdOrderByCreatedAtDesc(order.getId());
-        String paymentMethod = null;
+        String paymentMethod = order.getPreferredPaymentMethod();
         String paymentStatus = null;
         BigDecimal cashReceived = null;
         if (!payments.isEmpty()) {
@@ -547,6 +677,22 @@ public class RetailOrderService {
             }
         }
 
+        String resolvedCode = order.getConfirmedByCode();
+        String resolvedName = order.getConfirmedByName();
+        Long effectiveConfirmerId = order.getConfirmedBy() != null
+                ? order.getConfirmedBy()
+                : ("PAID".equalsIgnoreCase(order.getStatus()) ? order.getCreatedBy() : null);
+        User confirmer = effectiveConfirmerId == null
+                ? null
+                : userRepository.findById(effectiveConfirmerId).orElse(null);
+        if (resolvedCode == null && confirmer != null) {
+            resolvedCode = confirmer.resolveEmployeeCode();
+        }
+        if (resolvedName == null && confirmer != null) {
+            resolvedName = confirmer.getFullName();
+        }
+
+        var vip = promotionService.getCustomerVipStatus(studioId, order.getCustomerId());
         return RetailOrderResponse.builder()
                 .id(order.getId())
                 .orderReference(order.getOrderReference())
@@ -555,8 +701,12 @@ public class RetailOrderService {
                 .customerId(order.getCustomerId())
                 .customerName(customer != null ? customer.getFullName() : null)
                 .customerPhone(customer != null ? customer.getPhone() : null)
+                .customerIsVip(vip.isVip())
+                .customerVipLabel(vip.vipLabel())
                 .subtotalAmount(order.getSubtotalAmount())
                 .discountAmount(order.getDiscountAmount())
+                .discountCode(order.getDiscountCode())
+                .discountReason(order.getDiscountReason())
                 .taxAmount(order.getTaxAmount())
                 .totalAmount(order.getTotalAmount())
                 .itemCount(items.stream().mapToInt(i -> i.getQuantity() == null ? 0 : i.getQuantity()).sum())
@@ -568,6 +718,12 @@ public class RetailOrderService {
                         : RetailPricing.changeDue(cashReceived, order.getTotalAmount()))
                 .notes(order.getNotes())
                 .parentOrderId(order.getParentOrderId())
+                .confirmedEmployeeId(order.getConfirmedEmployeeId())
+                .confirmedByUserId(confirmer != null ? confirmer.getId() : null)
+                .confirmedByCode(resolvedCode)
+                .confirmedByName(resolvedName)
+                .confirmedAt(order.getConfirmedAt() != null ? order.getConfirmedAt()
+                        : (resolvedName != null ? order.getPaidAt() : null))
                 .paidAt(order.getPaidAt())
                 .createdAt(order.getCreatedAt())
                 .build();
@@ -576,7 +732,6 @@ public class RetailOrderService {
     // ==================================================================== helper
     private record NormalizedLine(Long productId, Long planId, Long sessionId, int quantity) {
     }
-
 
     /**
      * Gộp dòng trùng sản phẩm (tránh 2 dòng cùng product làm vỡ unique index
@@ -596,13 +751,16 @@ public class RetailOrderService {
                 throw new BadRequestException("Mỗi dòng hàng phải chọn đúng một loại: sản phẩm, gói hoặc buổi học");
             }
             if (item.getProductId() != null) {
-                if (qty > 999) throw new BadRequestException("Số lượng tối đa 999");
+                if (qty > 999)
+                    throw new BadRequestException("Số lượng tối đa 999");
                 productQty.merge(item.getProductId(), qty, Integer::sum);
             } else if (item.getPlanId() != null) {
-                if (qty != 1) throw new BadRequestException("Mỗi gói chỉ bán 1 trong một đơn");
+                if (qty != 1)
+                    throw new BadRequestException("Mỗi gói chỉ bán 1 trong một đơn");
                 plans.add(new NormalizedLine(null, item.getPlanId(), null, 1));
             } else {
-                if (qty != 1) throw new BadRequestException("Mỗi suất lớp chỉ bán 1 trong một đơn");
+                if (qty != 1)
+                    throw new BadRequestException("Mỗi suất lớp chỉ bán 1 trong một đơn");
                 sessions.add(new NormalizedLine(null, null, item.getSessionId(), 1));
             }
         }

@@ -13,9 +13,12 @@ export default function ProtectedRoute({ children }: { children: React.ReactNode
 
   useEffect(() => {
     if (!isLoading && !user) {
-      router.push(`/login?redirect=${encodeURIComponent(pathname)}`);
+      router.push(`/login?redirect=${encodeURIComponent(pathname)}&portal=studio`);
     } else if (!isLoading && user?.role === 'ADMIN' && pathname !== '/dashboard/users') {
       router.replace('/dashboard/users');
+    } else if (!isLoading && user?.role === 'MEMBER') {
+      // Khách hàng / Hội viên sử dụng toàn bộ tính năng ngay trên Trang Khách Hàng (/)
+      router.replace('/');
     }
   }, [user, isLoading, router, pathname]);
 
@@ -35,6 +38,10 @@ export default function ProtectedRoute({ children }: { children: React.ReactNode
   }
 
   if (user.role === 'ADMIN' && pathname !== '/dashboard/users') {
+    return null;
+  }
+
+  if (user.role === 'MEMBER') {
     return null;
   }
 

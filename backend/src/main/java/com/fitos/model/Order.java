@@ -51,6 +51,12 @@ public class Order {
     @Column(name = "discount_code", length = 50)
     private String discountCode;
 
+    @Column(name = "promotion_id")
+    private Long promotionId;
+
+    @Column(name = "discount_reason", length = 255)
+    private String discountReason;
+
     /** PLAN_SALE (bán gói) | RETAIL (bán lẻ tại quầy) | RETAIL_RETURN (trả hàng) */
     @Builder.Default
     @Column(name = "order_type", nullable = false, length = 20)
@@ -67,6 +73,27 @@ public class Order {
     /** Người tạo đơn (thu ngân / nhân viên). */
     @Column(name = "created_by")
     private Long createdBy;
+
+    /** Nhân viên xác nhận đơn hàng của khách (tài khoản phiên đăng nhập). */
+    @Column(name = "confirmed_by")
+    private Long confirmedBy;
+
+    /** Hồ sơ nhân viên thực tế xác nhận đơn (mỗi nhân viên có Mã NV riêng trong studio_employees). */
+    @Column(name = "confirmed_employee_id")
+    private Long confirmedEmployeeId;
+
+    @Column(name = "confirmed_by_code", length = 30)
+    private String confirmedByCode;
+
+    @Column(name = "confirmed_by_name", length = 120)
+    private String confirmedByName;
+
+    @Column(name = "confirmed_at")
+    private Instant confirmedAt;
+
+    /** Phương thức thanh toán khách đăng ký khi đặt hàng trực tuyến. */
+    @Column(name = "preferred_payment_method", length = 30)
+    private String preferredPaymentMethod;
 
     @Column(columnDefinition = "TEXT")
     private String notes;

@@ -2,7 +2,7 @@ import api from '@/lib/api';
 import { extractPageContent } from '@/lib/contracts';
 
 // ==========================================
-// TYPES — MODULE BÁN LẺ / POS
+// TYPES — MODULE BÁN LẺ / POS / NCC / KHUYẾN MÃI
 // ==========================================
 
 export type ProductUnit = 'VIEN' | 'CHAI' | 'HOP' | 'CAI' | 'DOI' | 'BO' | 'GOI' | 'KG';
@@ -38,6 +38,20 @@ export const PAYMENT_METHODS: { value: string; label: string; short: string }[] 
   { value: 'OTHER', label: 'Khác', short: 'Khác' },
 ];
 
+export function resolveImageUrl(url?: string | null): string | null {
+  if (!url) return null;
+  if (
+    url.startsWith('data:') ||
+    url.startsWith('http://') ||
+    url.startsWith('https://') ||
+    url.startsWith('/assets/')
+  ) {
+    return url;
+  }
+  const backendBase = (process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:8080/api').replace(/\/api\/?$/, '');
+  return url.startsWith('/') ? `${backendBase}${url}` : `${backendBase}/${url}`;
+}
+
 export interface CategoryDto {
   id: number;
   name: string;
@@ -67,6 +81,92 @@ export interface ProductDto {
   isActive: boolean;
   lowStock: boolean;
   outOfStock: boolean;
+}
+
+export interface SupplierDto {
+  id: number;
+  code: string;
+  name: string;
+  contactPerson?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  address?: string | null;
+  taxCode?: string | null;
+  note?: string | null;
+  isActive: boolean;
+  receiptCount: number;
+  totalPurchased: number;
+  createdAt?: string | null;
+}
+
+export type PromoType = 'PERCENT' | 'FIXED' | 'STEP_AMOUNT';
+
+export interface PromotionDto {
+  id: number;
+  code: string;
+  name: string;
+  description?: string | null;
+  promoType: PromoType;
+  discountValue: number;
+  stepAmount?: number | null;
+  minOrderAmount: number;
+  minQuantity: number;
+  maxDiscountAmount?: number | null;
+  vipOnly: boolean;
+  autoApply: boolean;
+  usageLimit?: number | null;
+  usedCount: number;
+  validFrom?: string | null;
+  validUntil?: string | null;
+  isActive: boolean;
+  ruleSummary: string;
+  createdAt?: string | null;
+}
+
+export interface VipStatusDto {
+  isVip: boolean;
+  vipTier: 'STANDARD' | 'SILVER' | 'VIP' | 'VVIP' | string;
+  vipLabel: string;
+  vipDiscountPercent: number;
+  netSpent: number;
+  paidOrders: number;
+  vipThreshold: number;
+  amountToVip: number;
+}
+
+export interface AvailableVoucherDto {
+  id: number;
+  code: string;
+  name: string;
+  description?: string | null;
+  promoType: PromoType;
+  discountValue: number;
+  stepAmount?: number | null;
+  minOrderAmount: number;
+  minQuantity: number;
+  maxDiscountAmount?: number | null;
+  vipOnly: boolean;
+  autoApply: boolean;
+  ruleSummary: string;
+  eligible: boolean;
+  ineligibleReason?: string | null;
+  estimatedDiscount: number;
+}
+
+export interface PricingPreviewDto {
+  originalAmount: number;
+  autoPromoDiscount: number;
+  vipDiscount: number;
+  voucherDiscount: number;
+  manualDiscount: number;
+  totalDiscount: number;
+  finalAmount: number;
+  appliedPromotionId?: number | null;
+  appliedCode?: string | null;
+  discountReason?: string | null;
+  customerVip: VipStatusDto;
+  breakdown: { code: string; label: string; amount: number }[];
+  availableVouchers: AvailableVoucherDto[];
 }
 
 export interface InventoryMovementDto {
@@ -122,8 +222,12 @@ export interface RetailOrderDto {
   customerId: number;
   customerName?: string | null;
   customerPhone?: string | null;
+  customerIsVip?: boolean;
+  customerVipLabel?: string | null;
   subtotalAmount: number;
   discountAmount: number;
+  discountCode?: string | null;
+  discountReason?: string | null;
   taxAmount: number;
   totalAmount: number;
   itemCount: number;
@@ -134,9 +238,39 @@ export interface RetailOrderDto {
   changeDue?: number | null;
   notes?: string | null;
   parentOrderId?: number | null;
+  confirmedByUserId?: number | null;
+  confirmedByCode?: string | null;
+  confirmedByName?: string | null;
+  confirmedAt?: string | null;
   paidAt?: string | null;
   createdAt: string;
   idempotentReplay?: boolean;
+}
+
+export interface StaffConfirmOptionDto {
+  id: number;
+  employeeCode: string;
+  fullName: string;
+  roleLabel: string;
+}
+
+export interface StudioEmployeeDto {
+  id: number;
+  employeeCode: string;
+  fullName: string;
+  position: string;
+  phone?: string | null;
+  isActive: boolean;
+  createdAt?: string | null;
+}
+
+export interface EmployeeLookupDto {
+  query: string;
+  matched: boolean;
+  ambiguous: boolean;
+  message: string;
+  resolvedEmployee?: StudioEmployeeDto | null;
+  candidates: StudioEmployeeDto[];
 }
 
 export interface ReceiptDto {
@@ -145,12 +279,17 @@ export interface ReceiptDto {
   studioPhone?: string | null;
   orderReference: string;
   issuedAt: string;
+  cashierCode?: string | null;
   cashierName?: string | null;
   customerName?: string | null;
   customerPhone?: string | null;
+  customerIsVip?: boolean;
+  customerVipLabel?: string | null;
   items: RetailOrderItemDto[];
   subtotal: number;
   discount: number;
+  discountCode?: string | null;
+  discountReason?: string | null;
   vat: number;
   total: number;
   paymentMethod?: string | null;
@@ -174,7 +313,6 @@ export interface DailySalesSummaryDto {
   topProducts: { productId: number; name: string; quantity: number; amount: number }[];
 }
 
-/** Một dòng trong giỏ hàng ở màn hình POS. */
 export interface CartLine {
   key: string;
   productId: number;
@@ -185,10 +323,11 @@ export interface CartLine {
   quantity: number;
   stockQuantity: number;
   vatRate: number;
+  imageUrl?: string | null;
 }
 
 // ==========================================
-// API — CATALOG
+// API — CATALOG & PRODUCT IMAGES
 // ==========================================
 
 export async function listCategories(includeInactive = false): Promise<CategoryDto[]> {
@@ -273,6 +412,74 @@ export async function toggleProduct(id: number): Promise<ProductDto> {
   return res.data;
 }
 
+export async function uploadProductImage(file: File): Promise<{ id: number; imageUrl: string }> {
+  const form = new FormData();
+  form.append('file', file);
+  const res = await api.post('/retail/products/upload-image', form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return res.data;
+}
+
+// ==========================================
+// API — SUPPLIERS
+// ==========================================
+
+export async function listSuppliers(params?: { search?: string; includeInactive?: boolean }): Promise<SupplierDto[]> {
+  const res = await api.get('/suppliers', { params });
+  return Array.isArray(res.data) ? res.data : [];
+}
+
+export async function createSupplier(payload: Record<string, unknown>): Promise<SupplierDto> {
+  const res = await api.post('/suppliers', payload);
+  return res.data;
+}
+
+export async function updateSupplier(id: number, payload: Record<string, unknown>): Promise<SupplierDto> {
+  const res = await api.put(`/suppliers/${id}`, payload);
+  return res.data;
+}
+
+export async function toggleSupplier(id: number): Promise<SupplierDto> {
+  const res = await api.patch(`/suppliers/${id}/toggle`);
+  return res.data;
+}
+
+// ==========================================
+// API — PROMOTIONS & PRICING PREVIEW
+// ==========================================
+
+export async function listPromotions(includeInactive = false): Promise<PromotionDto[]> {
+  const res = await api.get('/promotions', { params: { includeInactive } });
+  return Array.isArray(res.data) ? res.data : [];
+}
+
+export async function createPromotion(payload: Record<string, unknown>): Promise<PromotionDto> {
+  const res = await api.post('/promotions', payload);
+  return res.data;
+}
+
+export async function updatePromotion(id: number, payload: Record<string, unknown>): Promise<PromotionDto> {
+  const res = await api.put(`/promotions/${id}`, payload);
+  return res.data;
+}
+
+export async function togglePromotion(id: number): Promise<PromotionDto> {
+  const res = await api.patch(`/promotions/${id}/toggle`);
+  return res.data;
+}
+
+export async function previewPricing(payload: {
+  customerId?: number | null;
+  subtotal: number;
+  totalQuantity?: number;
+  discountCode?: string | null;
+  manualDiscountAmount?: number | null;
+}): Promise<PricingPreviewDto> {
+  const res = await api.post('/promotions/preview', payload);
+  return res.data;
+}
+
 // ==========================================
 // API — INVENTORY
 // ==========================================
@@ -337,6 +544,83 @@ export async function payRetailOrder(
 ): Promise<RetailOrderDto> {
   const res = await api.post(`/retail/orders/${orderId}/pay`, payload);
   return res.data;
+}
+
+export async function confirmRetailOrder(
+  orderId: number,
+  payload: {
+    employeeName: string;
+    employeeId?: number;
+    paymentMethod?: string;
+    cashReceived?: number;
+    note?: string;
+  },
+): Promise<RetailOrderDto> {
+  const res = await api.post(`/retail/orders/${orderId}/confirm`, payload);
+  return res.data;
+}
+
+export async function listConfirmingStaff(): Promise<StaffConfirmOptionDto[]> {
+  const res = await api.get('/retail/orders/staff');
+  return Array.isArray(res.data) ? res.data : [];
+}
+
+export async function listStudioEmployees(includeInactive = false): Promise<StudioEmployeeDto[]> {
+  const res = await api.get('/employees', { params: { includeInactive } });
+  return Array.isArray(res.data) ? res.data : [];
+}
+
+export async function lookupStudioEmployeeByName(name: string): Promise<EmployeeLookupDto> {
+  const res = await api.get('/employees/lookup', { params: { name } });
+  return res.data;
+}
+
+export async function createStudioEmployee(payload: {
+  fullName: string;
+  employeeCode?: string;
+  position?: string;
+  phone?: string;
+  isActive?: boolean;
+}): Promise<StudioEmployeeDto> {
+  const res = await api.post('/employees', payload);
+  return res.data;
+}
+
+export async function updateStudioEmployee(
+  id: number,
+  payload: {
+    fullName: string;
+    employeeCode?: string;
+    position?: string;
+    phone?: string;
+    isActive?: boolean;
+  },
+): Promise<StudioEmployeeDto> {
+  const res = await api.put(`/employees/${id}`, payload);
+  return res.data;
+}
+
+export async function toggleStudioEmployee(id: number): Promise<StudioEmployeeDto> {
+  const res = await api.patch(`/employees/${id}/toggle`);
+  return res.data;
+}
+
+export async function fetchPublicCustomerOrders(params: {
+  phone?: string;
+  refs?: string[];
+}): Promise<RetailOrderDto[]> {
+  const query = new URLSearchParams();
+  if (params.phone && params.phone.trim()) {
+    query.set('phone', params.phone.trim());
+  }
+  if (params.refs && params.refs.length > 0) {
+    params.refs.forEach((r) => {
+      if (r && r.trim()) query.append('refs', r.trim());
+    });
+  }
+  const qs = query.toString();
+  const res = await api.get(`/public/storefront/orders${qs ? `?${qs}` : ''}`);
+  return Array.isArray(res.data) ? res.data : [];
 }
 
 export async function listRetailOrders(params: {

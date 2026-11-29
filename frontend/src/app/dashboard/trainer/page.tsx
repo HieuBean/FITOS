@@ -151,10 +151,10 @@ export default function TrainerPage() {
             <span>📊</span> Báo cáo doanh thu &amp; Occupancy
           </Link>
           <Link
-            href="/dashboard/member/progress"
+            href="/dashboard/customers"
             className="inline-flex items-center gap-2 px-4 py-2 bg-white border border-[#DADCD3] rounded-xl text-xs font-bold text-[#111310] hover:bg-[#FAF9F5] shadow-sm transition-colors"
           >
-            <span>📈</span> Bảng tiến độ &amp; Kỷ lục hội viên (PRs)
+            <span>📈</span> Danh sách &amp; Hồ sơ Hội viên
           </Link>
         </div>
 

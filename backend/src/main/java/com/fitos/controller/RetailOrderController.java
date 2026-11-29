@@ -36,8 +36,23 @@ public class RetailOrderController {
                 response.isIdempotentReplay() ? HttpStatus.OK : HttpStatus.CREATED);
     }
 
+    @PostMapping("/{id}/confirm")
+    @PreAuthorize(Roles.STAFF)
+    @Operation(summary = "Nhân viên xác nhận đơn đặt hàng của khách (bắt buộc nhập tên để tra Mã NV từ DB)")
+    public ResponseEntity<RetailOrderResponse> confirm(@PathVariable Long id,
+                                                       @Valid @RequestBody ConfirmOrderRequest req) {
+        return ResponseEntity.ok(retailOrderService.confirmOrder(id, req));
+    }
+
+    @GetMapping("/staff")
+    @PreAuthorize(Roles.STAFF)
+    @Operation(summary = "Danh sách nhân viên Studio phục vụ xác nhận đơn hàng")
+    public ResponseEntity<java.util.List<RetailOrderService.StaffConfirmOption>> listConfirmingStaff() {
+        return ResponseEntity.ok(retailOrderService.listConfirmingStaff());
+    }
+
     @PostMapping("/{id}/pay")
-    @PreAuthorize(Roles.FRONT_DESK)
+    @PreAuthorize(Roles.STAFF)
     @Operation(summary = "Thu tiền cho đơn đang chờ thanh toán")
     public ResponseEntity<RetailOrderResponse> pay(@PathVariable Long id,
                                                    @Valid @RequestBody PayOrderRequest req) {
@@ -69,7 +84,7 @@ public class RetailOrderController {
     }
 
     @PatchMapping("/{id}/cancel")
-    @PreAuthorize(Roles.FRONT_DESK)
+    @PreAuthorize(Roles.STAFF)
     @Operation(summary = "Huỷ đơn chờ thanh toán (hoàn kho, trả suất lớp)")
     public ResponseEntity<RetailOrderResponse> cancel(@PathVariable Long id) {
         return ResponseEntity.ok(retailOrderService.cancel(id));

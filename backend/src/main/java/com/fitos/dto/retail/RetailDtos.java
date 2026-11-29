@@ -204,6 +204,26 @@ public final class RetailDtos {
         private String notes;
         @Size(max = 64)
         private String clientRequestId;
+        /** Mặc định true cho bán trực tiếp tại quầy POS; false cho khách tự đặt Online (chờ nhân viên xác nhận). */
+        private Boolean autoSettle;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class ConfirmOrderRequest {
+        @NotBlank(message = "Bắt buộc nhập họ tên nhân viên xác nhận đơn hàng")
+        @Size(min = 2, max = 120, message = "Họ tên nhân viên từ 2 đến 120 ký tự")
+        private String employeeName;
+        private Long employeeId;
+        @Pattern(regexp = "CASH|CARD|BANK_TRANSFER|VNPAY|MOMO|OTHER",
+                message = "Phương thức thanh toán không hợp lệ")
+        private String paymentMethod;
+        @DecimalMin(value = "0")
+        private BigDecimal cashReceived;
+        @Size(max = 500)
+        private String note;
     }
 
     @Data
@@ -276,8 +296,12 @@ public final class RetailDtos {
         private Long customerId;
         private String customerName;
         private String customerPhone;
+        private boolean customerIsVip;
+        private String customerVipLabel;
         private BigDecimal subtotalAmount;
         private BigDecimal discountAmount;
+        private String discountCode;
+        private String discountReason;
         private BigDecimal taxAmount;
         private BigDecimal totalAmount;
         private int itemCount;
@@ -288,6 +312,11 @@ public final class RetailDtos {
         private BigDecimal changeDue;
         private String notes;
         private Long parentOrderId;
+        private Long confirmedEmployeeId;
+        private Long confirmedByUserId;
+        private String confirmedByCode;
+        private String confirmedByName;
+        private Instant confirmedAt;
         private Instant paidAt;
         private Instant createdAt;
         private boolean idempotentReplay;
@@ -303,12 +332,17 @@ public final class RetailDtos {
         private String studioPhone;
         private String orderReference;
         private Instant issuedAt;
+        private String cashierCode;
         private String cashierName;
         private String customerName;
         private String customerPhone;
+        private boolean customerIsVip;
+        private String customerVipLabel;
         private List<RetailOrderItemResponse> items;
         private BigDecimal subtotal;
         private BigDecimal discount;
+        private String discountCode;
+        private String discountReason;
         private BigDecimal vat;
         private BigDecimal total;
         private String paymentMethod;

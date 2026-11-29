@@ -23,8 +23,8 @@ FROM eclipse-temurin:21-jre-alpine AS runner
 
 WORKDIR /app
 
-# Security: Create non-root system group and user
-RUN addgroup -S spring && adduser -S spring -G spring
+# Unicode font for Vietnamese PDF export + non-root system user
+RUN apk add --no-cache font-dejavu && addgroup -S spring && adduser -S spring -G spring
 
 # Copy pre-built JAR from builder stage
 COPY --from=builder /build/target/*.jar app.jar

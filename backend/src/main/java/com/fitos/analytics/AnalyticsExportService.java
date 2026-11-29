@@ -139,8 +139,11 @@ public class AnalyticsExportService {
     private File locateFont() {
         for (String path : List.of(
                 "C:/Windows/Fonts/arial.ttf",
+                "/usr/share/fonts/dejavu/DejaVuSans.ttf",
                 "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-                "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf")) {
+                "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf",
+                "/System/Library/Fonts/Supplemental/Arial.ttf",
+                "/System/Library/Fonts/Supplemental/Arial Unicode.ttf")) {
             File file = new File(path);
             if (file.isFile()) return file;
         }

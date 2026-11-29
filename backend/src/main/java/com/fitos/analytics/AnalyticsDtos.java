@@ -1,8 +1,8 @@
 package com.fitos.analytics;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 
 public final class AnalyticsDtos {
@@ -24,4 +24,21 @@ public final class AnalyticsDtos {
                            BigDecimal rangeIncome, BigDecimal rangeExpense, BigDecimal rangeBalance,
                            List<Period> months, List<Period> quarters, List<Period> years,
                            Matrix employees, Matrix customers, Matrix products) {}
+
+    public record SupplierStat(Long supplierId, String supplierCode, String supplierName,
+                               long receiptCount, BigDecimal totalAmount) {}
+    public record PurchaseStaffStat(Long staffId, String staffName, long receiptCount, BigDecimal totalAmount) {}
+    public record PromotionStat(String code, long orderCount, BigDecimal totalDiscount, BigDecimal netRevenue) {}
+    public record VipCustomerStat(Long customerId, String fullName, String phone, String vipLabel,
+                                  long orderCount, BigDecimal netSpent) {}
+    public record ExtendedSummary(
+            BigDecimal grossBeforeDiscount,
+            BigDecimal totalDiscountGiven,
+            BigDecimal netSalesAfterDiscount,
+            long discountedOrderCount,
+            List<SupplierStat> suppliers,
+            List<PurchaseStaffStat> purchaseStaff,
+            List<PromotionStat> promotions,
+            List<VipCustomerStat> vipCustomers
+    ) {}
 }

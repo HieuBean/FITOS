@@ -5,7 +5,7 @@ import RoleGuard from '@/components/RoleGuard';
 import api from '@/lib/api';
 import { formatCurrency } from '@/lib/contracts';
 
-type Tab = 'day' | 'period' | 'people' | 'products';
+type Tab = 'day' | 'period' | 'people' | 'products' | 'extended';
 type PeriodMode = 'quarters' | 'months' | 'years';
 type Period = { label: string; income: number; expense: number; balance: number };
 type MatrixRow = { id: number | null; name: string; values: number[]; total: number };
@@ -13,6 +13,16 @@ type Matrix = { columns: string[]; rows: MatrixRow[]; totals: number[]; grandTot
 type Overview = { from: string; to: string; year: number; rangeIncome: number; rangeExpense: number;
   rangeBalance: number; months: Period[]; quarters: Period[]; years: Period[];
   employees: Matrix; customers: Matrix; products: Matrix };
+type ExtendedSummary = {
+  grossBeforeDiscount: number;
+  totalDiscountGiven: number;
+  netSalesAfterDiscount: number;
+  discountedOrderCount: number;
+  suppliers: { supplierId: number | null; supplierCode?: string | null; supplierName: string; receiptCount: number; totalAmount: number }[];
+  purchaseStaff: { staffId: number | null; staffName: string; receiptCount: number; totalAmount: number }[];
+  promotions: { code: string; orderCount: number; totalDiscount: number; netRevenue: number }[];
+  vipCustomers: { customerId: number; fullName: string; phone: string; vipLabel: string; orderCount: number; netSpent: number }[];
+};
 type Range = { posSales: number; packageSales: number; salesTotal: number; purchaseTotal: number; invoiceTotal: number };
 type Transaction = { id: number; detailId: number | null; type: 'POS' | 'PACKAGE' | 'POS_RETURN' | 'PURCHASE';
   reference: string; partyName: string; employeeName: string; at: string; amount: number };
@@ -26,6 +36,7 @@ type Detail = { invoice?: { reference: string; customerName: string; totalAmount
 const tabs: { id: Tab; label: string }[] = [
   { id: 'day', label: 'Theo ngày' }, { id: 'period', label: 'Thu–Chi–LN' },
   { id: 'people', label: 'Theo NV / KH' }, { id: 'products', label: 'Theo Sản phẩm' },
+  { id: 'extended', label: 'NCC · KM · KH VIP' },
 ];
 const inputClass = 'h-10 rounded-lg border border-[#D2D7CA] bg-white px-3 text-sm text-[#171B16] focus:border-[#657F00] focus:outline-none focus:ring-2 focus:ring-[#D7FF3F]';
 const buttonClass = 'h-10 rounded-lg px-4 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#526B00] disabled:opacity-50';
@@ -96,6 +107,7 @@ function ReportsContent() {
   const [productSearch, setProductSearch] = useState('');
   const [applied, setApplied] = useState({ from, to, year, fromYear, toYear, version: 0 });
   const [overview, setOverview] = useState<Overview | null>(null);
+  const [extended, setExtended] = useState<ExtendedSummary | null>(null);
   const [range, setRange] = useState<Range | null>(null);
   const [transactions, setTransactions] = useState<TransactionPage | null>(null);
   const [page, setPage] = useState(0);
@@ -133,8 +145,9 @@ function ReportsContent() {
       api.get<Overview>('/analytics/overview', { params: { from: applied.from, to: applied.to,
         year: applied.year, fromYear: applied.fromYear, toYear: applied.toYear } }),
       api.get<Range>('/analytics/invoice-range', { params: { from: applied.from, to: applied.to } }),
-    ]).then(([overviewResult, rangeResult]) => {
-      if (active) { setOverview(overviewResult.data); setRange(rangeResult.data); setLoading(false); }
+      api.get<ExtendedSummary>('/analytics/extended-summary', { params: { from: applied.from, to: applied.to } }).catch(() => null),
+    ]).then(([overviewResult, rangeResult, extResult]) => {
+      if (active) { setOverview(overviewResult.data); setRange(rangeResult.data); if (extResult) setExtended(extResult.data); setLoading(false); }
     }).catch(() => { if (active) { setError('Không tải được thống kê. Vui lòng thử lại.'); setLoading(false); } });
     return () => { active = false; };
   }, [applied]);
@@ -230,7 +243,7 @@ function ReportsContent() {
     <div className="mx-auto max-w-7xl space-y-5 px-4 py-6 md:px-8">
       <section aria-label="Bộ lọc thống kê" className="rounded-xl border border-[#DADDD3] bg-white p-4 md:p-5">
         <div className="flex flex-wrap items-end gap-3">
-          {tab === 'day' && <div className="flex flex-col gap-1"><div className="flex flex-wrap gap-3">
+          {(tab === 'day' || tab === 'extended') && <div className="flex flex-col gap-1"><div className="flex flex-wrap gap-3">
             <label className="flex flex-col gap-1 text-sm font-medium">Từ ngày<input type="date" value={from} onChange={(event) => setFrom(event.target.value)} aria-invalid={invalidDates} className={inputClass} /></label>
             <label className="flex flex-col gap-1 text-sm font-medium">Đến ngày<input type="date" value={to} onChange={(event) => setTo(event.target.value)} aria-invalid={invalidDates} className={inputClass} /></label>
           </div>{invalidDates && <p role="alert" className="text-xs text-red-700">Chọn đủ ngày; Từ ngày không được sau Đến ngày.</p>}</div>}
@@ -324,6 +337,142 @@ function ReportsContent() {
         <div className="grid gap-3 sm:grid-cols-2"><SummaryCard label="Doanh thu sản phẩm" value={money(overview.products.grandTotal)} /><SummaryCard label="Sản phẩm có giao dịch" value={String(overview.products.rows.length)} /></div>
         <MatrixTable matrix={overview.products} firstLabel="Sản phẩm" filter={productSearch} onCellDoubleClick={(row, column) => { const startMonth = column * 3 + 1; const endMonth = startMonth + 2; openDrill({ label: `${row.name} · Q${column + 1}`, from: `${applied.year}-${String(startMonth).padStart(2, '0')}-01`, to: `${applied.year}-${String(endMonth).padStart(2, '0')}-${dayEnd(applied.year, endMonth)}`, kind: 'SALE', productId: row.id ?? undefined }); }} />
         <section className="rounded-xl border border-[#DADDD3] bg-white p-5"><h3 className="font-bold">Top 5 sản phẩm theo doanh thu</h3><div className="mt-4 space-y-3">{overview.products.rows.slice(0, 5).map((row) => <div key={row.id} className="text-sm"><div className="mb-1 flex justify-between gap-4"><span>{row.name}</span><strong className="font-mono text-xs">{money(row.total)}</strong></div><div className="h-2 rounded-full bg-[#EEF1E8]"><div className="h-2 rounded-full bg-[#8BBE43]" style={{ width: `${Math.max(0, Number(row.total) / Math.max(1, Number(overview.products.rows[0]?.total)) * 100)}%` }} /></div></div>)}{overview.products.rows.length === 0 && <p className="text-sm text-[#697165]">Không có dữ liệu trong khoảng đã chọn.</p>}</div></section>
+      </section>}
+
+      {tab === 'extended' && <section role="tabpanel" id="panel-extended" aria-labelledby="tab-extended" className="space-y-6">
+        <div>
+          <h2 className="text-xl font-bold mb-3">Thống kê Khuyến mãi, Nhà cung cấp, Nhân viên Nhập hàng &amp; Khách hàng VIP</h2>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <SummaryCard label="Tổng tiền trước giảm" value={money(extended?.grossBeforeDiscount)} />
+            <SummaryCard label="Tổng khuyến mãi / giảm giá" value={money(extended?.totalDiscountGiven)} tone="negative" />
+            <SummaryCard label="Doanh thu sau giảm" value={money(extended?.netSalesAfterDiscount)} tone="positive" />
+            <SummaryCard label="Số hóa đơn áp KM" value={String(extended?.discountedOrderCount ?? 0)} />
+          </div>
+        </div>
+
+        <div className="grid gap-5 lg:grid-cols-2">
+          <div className="rounded-xl border border-[#DADDD3] bg-white p-5">
+            <h3 className="font-bold text-base">Nhập hàng theo Nhà cung cấp</h3>
+            <p className="text-xs text-[#5E625A] mt-0.5">Tổng hợp phiếu nhập đã xác nhận trong kỳ</p>
+            <div className="mt-3 overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-[#F2F5EA] text-left">
+                  <tr>
+                    <th className="px-3 py-2.5">Nhà cung cấp</th>
+                    <th className="px-3 py-2.5 text-right">Số phiếu</th>
+                    <th className="px-3 py-2.5 text-right">Tổng tiền nhập</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E7EAE2]">
+                  {!extended?.suppliers?.length ? (
+                    <tr><td colSpan={3} className="py-6 text-center text-[#697165]">Chưa có phiếu nhập trong khoảng ngày.</td></tr>
+                  ) : extended.suppliers.map((sup, idx) => (
+                    <tr key={`${sup.supplierId ?? idx}`}>
+                      <td className="px-3 py-2.5 font-medium">
+                        {sup.supplierCode && <span className="mr-1.5 rounded bg-[#171B16] px-1.5 py-0.5 text-[10px] font-bold text-[#D7FF3F]">{sup.supplierCode}</span>}
+                        {sup.supplierName}
+                      </td>
+                      <td className="px-3 py-2.5 text-right tabular-nums">{sup.receiptCount}</td>
+                      <td className="px-3 py-2.5 text-right font-mono text-xs font-bold tabular-nums">{money(sup.totalAmount)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-[#DADDD3] bg-white p-5">
+            <h3 className="font-bold text-base">Nhân viên nhập hàng chịu trách nhiệm</h3>
+            <p className="text-xs text-[#5E625A] mt-0.5">Đối soát trách nhiệm theo từng nhân viên phụ trách phiếu nhập</p>
+            <div className="mt-3 overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-[#F2F5EA] text-left">
+                  <tr>
+                    <th className="px-3 py-2.5">Nhân viên phụ trách</th>
+                    <th className="px-3 py-2.5 text-right">Số phiếu</th>
+                    <th className="px-3 py-2.5 text-right">Tổng giá trị nhập</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E7EAE2]">
+                  {!extended?.purchaseStaff?.length ? (
+                    <tr><td colSpan={3} className="py-6 text-center text-[#697165]">Chưa có dữ liệu nhân viên nhập hàng.</td></tr>
+                  ) : extended.purchaseStaff.map((st, idx) => (
+                    <tr key={`${st.staffId ?? idx}`}>
+                      <td className="px-3 py-2.5 font-medium">{st.staffName}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums">{st.receiptCount}</td>
+                      <td className="px-3 py-2.5 text-right font-mono text-xs font-bold tabular-nums">{money(st.totalAmount)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-[#DADDD3] bg-white p-5">
+            <h3 className="font-bold text-base">Hiệu quả Mã giảm giá &amp; Khuyến mãi</h3>
+            <p className="text-xs text-[#5E625A] mt-0.5">Số lượt áp dụng, tổng chiết khấu và doanh thu sau giảm</p>
+            <div className="mt-3 overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-[#F2F5EA] text-left">
+                  <tr>
+                    <th className="px-3 py-2.5">Mã KM</th>
+                    <th className="px-3 py-2.5 text-right">Số đơn</th>
+                    <th className="px-3 py-2.5 text-right">Đã giảm</th>
+                    <th className="px-3 py-2.5 text-right">Doanh thu</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E7EAE2]">
+                  {!extended?.promotions?.length ? (
+                    <tr><td colSpan={4} className="py-6 text-center text-[#697165]">Chưa có đơn áp dụng khuyến mãi trong kỳ.</td></tr>
+                  ) : extended.promotions.map((pm) => (
+                    <tr key={pm.code}>
+                      <td className="px-3 py-2.5 font-bold">{pm.code}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums">{pm.orderCount}</td>
+                      <td className="px-3 py-2.5 text-right font-mono text-xs text-[#B23732] tabular-nums">-{money(pm.totalDiscount)}</td>
+                      <td className="px-3 py-2.5 text-right font-mono text-xs font-bold tabular-nums">{money(pm.netRevenue)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-[#DADDD3] bg-white p-5">
+            <h3 className="font-bold text-base">Bảng xếp hạng Khách hàng VIP &amp; Tích lũy</h3>
+            <p className="text-xs text-[#5E625A] mt-0.5">Top khách hàng theo tổng chi tiêu thuần toàn thời gian</p>
+            <div className="mt-3 overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-[#F2F5EA] text-left">
+                  <tr>
+                    <th className="px-3 py-2.5">Khách hàng</th>
+                    <th className="px-3 py-2.5">Hạng</th>
+                    <th className="px-3 py-2.5 text-right">Đơn</th>
+                    <th className="px-3 py-2.5 text-right">Chi tiêu thuần</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E7EAE2]">
+                  {!extended?.vipCustomers?.length ? (
+                    <tr><td colSpan={4} className="py-6 text-center text-[#697165]">Chưa có dữ liệu chi tiêu khách hàng.</td></tr>
+                  ) : extended.vipCustomers.map((vip) => (
+                    <tr key={vip.customerId}>
+                      <td className="px-3 py-2.5">
+                        <strong className="block">{vip.fullName}</strong>
+                        <span className="text-xs text-[#5E625A]">{vip.phone}</span>
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <span className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-bold ${vip.vipLabel.includes('VIP') ? 'bg-[#171B16] text-[#D7FF3F]' : 'bg-[#EEF1E8] text-[#37422C]'}`}>
+                          {vip.vipLabel.includes('VIP') ? `👑 ${vip.vipLabel}` : vip.vipLabel}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2.5 text-right tabular-nums">{vip.orderCount}</td>
+                      <td className="px-3 py-2.5 text-right font-mono text-xs font-bold tabular-nums">{money(vip.netSpent)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
       </section>}
 
       <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[#DADDD3] pt-5"><p className="text-xs text-[#697165]">Tệp xuất chứa đầy đủ các mục thống kê với bộ lọc đã áp dụng.</p><div className="flex gap-2"><button type="button" disabled={exporting || loading} onClick={() => void exportReport('xlsx')} className={`${buttonClass} border border-[#D2D7CA] bg-white`}>Xuất Excel</button><button type="button" disabled={exporting || loading} onClick={() => void exportReport('pdf')} className={`${buttonClass} border border-[#D2D7CA] bg-white`}>Xuất PDF</button></div></footer>

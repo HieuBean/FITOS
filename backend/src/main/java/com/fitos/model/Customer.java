@@ -59,6 +59,16 @@ public class Customer {
     @Column(name = "emergency_contact_phone", length = 20)
     private String emergencyContactPhone;
 
+    @Column(length = 2000)
+    private String notes;
+
+    @Column(length = 255)
+    private String address;
+
+    @Builder.Default
+    @Column(name = "is_vip_manual", nullable = false)
+    private Boolean isVipManual = false;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private Instant createdAt;
@@ -82,13 +92,6 @@ public class Customer {
 
     public void setDateOfBirth(LocalDate dob) {
         this.dob = dob;
-    }
-
-    public String getNotes() {
-        return null;
-    }
-
-    public void setNotes(String notes) {
     }
 
     public Long getUserId() {

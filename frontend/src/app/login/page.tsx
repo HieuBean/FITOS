@@ -11,9 +11,12 @@ function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirectUrl = searchParams.get('redirect');
+  const portalParam = searchParams.get('portal');
 
-  const { login } = useAuth();
-  const [accountType, setAccountType] = useState<'member' | 'staff'>('member');
+  const { login, logout } = useAuth();
+  const [accountType, setAccountType] = useState<'customer' | 'staff'>(
+    portalParam === 'studio' || redirectUrl?.startsWith('/dashboard') ? 'staff' : 'customer'
+  );
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [studios, setStudios] = useState<Array<{ id: number; name: string }>>([]);
@@ -22,11 +25,22 @@ function LoginForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    api.get('/studios').then((res) => {
-      const list = Array.isArray(res.data) ? res.data : [];
-      setStudios(list);
-      if (list.length === 1) setStudioId(list[0].id);
-    }).catch(() => setStudios([]));
+    if (portalParam === 'studio') {
+      setAccountType('staff');
+    } else if (portalParam === 'customer') {
+      setAccountType('customer');
+    }
+  }, [portalParam]);
+
+  useEffect(() => {
+    api
+      .get('/studios')
+      .then((res) => {
+        const list = Array.isArray(res.data) ? res.data : [];
+        setStudios(list);
+        if (list.length === 1) setStudioId(list[0].id);
+      })
+      .catch(() => setStudios([]));
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -42,17 +56,27 @@ function LoginForm() {
     try {
       const user = await login(email, password, studioId);
 
-      // Chuyển hướng thông minh theo vai trò người dùng (không để Hội viên bị đẩy vào trang Studio)
+      // Bảo vệ chống đăng nhập nhầm cổng: nếu người dùng chủ động chọn tab "Quản Lý Studio"
+      // nhưng nhập tài khoản Khách hàng (MEMBER), báo rõ thay vì âm thầm đẩy sang trang khách hàng.
+      if (accountType === 'staff' && user.role === 'MEMBER') {
+        await logout();
+        setErrorMsg(
+          'Tài khoản này là tài khoản Khách hàng (không có quyền Quản lý Studio). Vui lòng chọn tab "Khách Hàng" để đăng nhập.'
+        );
+        return;
+      }
+
       if (user.role === 'ADMIN') {
         router.replace('/dashboard/users');
       } else if (user.role === 'MEMBER') {
-        if (redirectUrl && redirectUrl.startsWith('/dashboard/member')) {
+        // Khách hàng / Hội viên sử dụng toàn bộ tính năng ngay trên Trang Khách Hàng (/)
+        if (redirectUrl && redirectUrl.startsWith('/') && !redirectUrl.startsWith('/dashboard')) {
           router.push(redirectUrl);
         } else {
-          router.push('/dashboard/member');
+          router.push('/');
         }
       } else if (user.role === 'RECEPTIONIST') {
-        if (redirectUrl && !redirectUrl.startsWith('/dashboard/member')) {
+        if (redirectUrl && redirectUrl.startsWith('/dashboard')) {
           router.push(redirectUrl);
         } else {
           router.push('/dashboard/leads');
@@ -69,7 +93,7 @@ function LoginForm() {
           router.push('/dashboard/trainer');
         }
       } else {
-        router.push(redirectUrl || '/dashboard');
+        router.push(redirectUrl && redirectUrl.startsWith('/dashboard') ? redirectUrl : '/dashboard');
       }
     } catch (err: any) {
       console.error('Login error', err);
@@ -84,16 +108,17 @@ function LoginForm() {
     }
   };
 
-
   return (
     <div className="bg-white rounded-2xl border border-[#DADCD3] p-8 md:p-10 w-full max-w-[440px] shadow-sm">
-      {/* Tiêu đề Form */}
       <div className="mb-6">
         <h1 className="text-[26px] font-bold text-[#111310] tracking-tight">Chào mừng trở lại</h1>
-        <p className="text-sm text-[#5E625A] mt-1">Đăng nhập vào không gian làm việc FITOS của bạn</p>
+        <p className="text-sm text-[#5E625A] mt-1">
+          {accountType === 'customer'
+            ? 'Đăng nhập để mua sắm VIP, đặt lịch lớp, ghi nhật ký & hỏi HLV AI ngay trên Trang Khách Hàng'
+            : 'Đăng nhập vào Cổng Quản Lý vận hành dành cho Quản lý, Lễ tân, HLV & Admin'}
+        </p>
       </div>
 
-      {/* Thông báo lỗi */}
       {errorMsg && (
         <div className="mb-5 p-3.5 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 flex items-start gap-2 animate-fadeIn">
           <span className="font-bold">✕</span>
@@ -101,27 +126,28 @@ function LoginForm() {
         </div>
       )}
 
-      {/* Chọn Cổng đăng nhập (Hội viên vs Quản lý Studio) */}
+      {/* Chọn loại tài khoản rõ ràng: Khách Hàng (Trang chủ /) vs Quản Lý Studio (/dashboard) */}
       <div className="grid grid-cols-2 gap-1.5 p-1 bg-[#F5F5F0] rounded-xl mb-5 border border-[#DADCD3]">
         <button
           type="button"
           onClick={() => {
-            setAccountType('member');
+            setAccountType('customer');
+            setErrorMsg(null);
           }}
           className={`py-2 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5 ${
-            accountType === 'member'
+            accountType === 'customer'
               ? 'bg-[#171A16] text-[#D7FF3F] shadow-sm'
               : 'text-[#5E625A] hover:text-[#111310]'
           }`}
         >
-          <span>💪</span>
-          <span>Cổng Hội Viên</span>
+          <span>🛍️</span>
+          <span>Khách Hàng</span>
         </button>
         <button
           type="button"
           onClick={() => {
             setAccountType('staff');
-            if (email === 'member@fitos.io') setEmail('');
+            setErrorMsg(null);
           }}
           className={`py-2 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5 ${
             accountType === 'staff'
@@ -134,20 +160,34 @@ function LoginForm() {
         </button>
       </div>
 
-      {/* Form đăng nhập */}
       <form onSubmit={handleSubmit} className="space-y-4">
         {studios.length > 1 && (
           <div>
-            <label htmlFor="login-studio" className="block text-xs font-semibold text-[#111310] mb-1.5 uppercase">Studio</label>
-            <select id="login-studio" required value={studioId ?? ''} onChange={(e) => setStudioId(Number(e.target.value))}
-              className="w-full border border-[#DADCD3] rounded-lg px-3.5 py-2.5 text-sm">
+            <label htmlFor="login-studio" className="block text-xs font-semibold text-[#111310] mb-1.5 uppercase">
+              Studio
+            </label>
+            <select
+              id="login-studio"
+              required
+              value={studioId ?? ''}
+              onChange={(e) => setStudioId(Number(e.target.value))}
+              className="w-full border border-[#DADCD3] rounded-lg px-3.5 py-2.5 text-sm"
+            >
               <option value="">Chọn Studio</option>
-              {studios.map((studio) => <option key={studio.id} value={studio.id}>{studio.name}</option>)}
+              {studios.map((studio) => (
+                <option key={studio.id} value={studio.id}>
+                  {studio.name}
+                </option>
+              ))}
             </select>
           </div>
         )}
+
         <div>
-          <label htmlFor="login-email" className="block text-xs font-semibold text-[#111310] mb-1.5 uppercase tracking-[0.05em]">
+          <label
+            htmlFor="login-email"
+            className="block text-xs font-semibold text-[#111310] mb-1.5 uppercase tracking-[0.05em]"
+          >
             Địa chỉ Email
           </label>
           <input
@@ -158,7 +198,7 @@ function LoginForm() {
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder={accountType === 'member' ? 'hoivien@fitos.io' : 'quanly@fitos.io'}
+            placeholder={accountType === 'customer' ? 'khachhang@fitos.io' : 'quanly@fitos.io'}
             aria-invalid={!!errorMsg}
             disabled={isSubmitting}
             className="w-full border border-[#DADCD3] rounded-lg px-3.5 py-2.5 text-sm text-[#111310] placeholder:text-[#5E625A] bg-white focus:outline-none focus:ring-2 focus:ring-[#D7FF3F] focus:border-transparent transition-all disabled:opacity-60"
@@ -167,7 +207,10 @@ function LoginForm() {
 
         <div>
           <div className="flex items-center justify-between mb-1.5">
-            <label htmlFor="login-password" className="block text-xs font-semibold text-[#111310] uppercase tracking-[0.05em]">
+            <label
+              htmlFor="login-password"
+              className="block text-xs font-semibold text-[#111310] uppercase tracking-[0.05em]"
+            >
               Mật khẩu
             </label>
             <a href="/forgot-password" className="text-xs text-[#526B00] font-medium hover:underline">
@@ -199,19 +242,19 @@ function LoginForm() {
               <span>Đang đăng nhập...</span>
             </>
           ) : (
-            <span>{accountType === 'member' ? 'Vào Cổng Hội Viên' : 'Vào Bảng Điều Hành'}</span>
+            <span>{accountType === 'customer' ? 'Về Trang Khách Hàng' : 'Vào Cổng Quản Lý Studio'}</span>
           )}
         </button>
       </form>
 
-
-      {/* Đường dẫn đăng ký */}
-      <p className="text-center text-sm text-[#5E625A] mt-6">
-        Chưa có tài khoản?{' '}
+      <div className="mt-6 pt-4 border-t border-[#ECEDE6] flex items-center justify-between text-xs text-[#5E625A]">
+        <Link href="/" className="hover:text-[#111310] font-medium">
+          ← Tiếp tục mua sắm không cần đăng nhập
+        </Link>
         <Link href="/register" className="text-[#526B00] font-semibold hover:underline">
           Tạo tài khoản ngay
         </Link>
-      </p>
+      </div>
     </div>
   );
 }
@@ -219,12 +262,9 @@ function LoginForm() {
 export default function LoginPage() {
   return (
     <div className="min-h-screen flex bg-[#F5F5F0]">
-      {/* Cột trái - Thương hiệu & Triết lý */}
       <div className="hidden lg:flex w-[480px] bg-[#171A16] flex-col justify-between p-12 flex-shrink-0 relative overflow-hidden">
-        {/* Glow accent */}
         <div className="absolute -top-24 -left-24 w-96 h-96 bg-[#D7FF3F]/10 rounded-full blur-3xl pointer-events-none"></div>
 
-        {/* Logo FITOS */}
         <Link href="/" className="flex items-center gap-2.5 z-10">
           <div className="w-8 h-8 bg-[#D7FF3F] rounded-lg flex items-center justify-center shadow-lg shadow-[#D7FF3F]/20">
             <span className="font-black text-sm text-[#111310]">F</span>
@@ -232,14 +272,13 @@ export default function LoginPage() {
           <span className="font-black text-[#ECEDE6] text-xl tracking-tight">FITOS</span>
         </Link>
 
-        {/* Trích dẫn truyền cảm hứng */}
         <div className="z-10 my-auto py-12">
           <div className="bg-white/5 border border-white/10 backdrop-blur-md rounded-2xl p-8 shadow-xl">
             <div className="inline-block bg-[#D7FF3F]/20 text-[#D7FF3F] text-[11px] font-semibold px-2.5 py-1 rounded-full mb-4">
               NỀN TẢNG THÔNG MINH BẰNG AI
             </div>
             <p className="text-[22px] font-bold text-white leading-snug mb-4">
-              &quot;Buổi tập tuyệt vời nhất là buổi tập bạn thực sự có mặt. FITOS đồng hành cùng từng studio và hội viên mỗi ngày.&quot;
+              &quot;Mua sắm chính hãng, đặt lịch tập luyện, theo dõi kỷ lục thể lực và hỏi HLV AI ngay trên một trang Khách hàng duy nhất.&quot;
             </p>
             <div className="flex items-center gap-3">
               <div className="w-8 h-8 rounded-full bg-[#D7FF3F] flex items-center justify-center font-bold text-xs text-[#111310]">
@@ -247,13 +286,12 @@ export default function LoginPage() {
               </div>
               <div>
                 <p className="text-xs font-semibold text-white">Đội ngũ Huấn Luyện FITOS</p>
-                <p className="text-[10px] text-[#A8ADA2]">Hệ Thống Studio & Flagship Hubs</p>
+                <p className="text-[10px] text-[#A8ADA2]">Hệ Thống Studio &amp; Official Mall</p>
               </div>
             </div>
           </div>
         </div>
 
-        {/* Thông tin chân trang */}
         <div className="z-10 flex items-center justify-between text-xs text-[#A8ADA2]">
           <span>© 2026 Hệ thống FITOS</span>
           <span className="flex items-center gap-1.5">
@@ -263,7 +301,6 @@ export default function LoginPage() {
         </div>
       </div>
 
-      {/* Cột phải - Form đăng nhập bọc Suspense */}
       <div className="flex-1 flex items-center justify-center px-6 py-12">
         <Suspense
           fallback={

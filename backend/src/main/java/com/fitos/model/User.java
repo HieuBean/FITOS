@@ -37,6 +37,16 @@ public class User {
     @Column(length = 20)
     private String phone;
 
+    @Column(name = "employee_code", length = 30)
+    private String employeeCode;
+
+    public String resolveEmployeeCode() {
+        if (employeeCode != null && !employeeCode.isBlank()) {
+            return employeeCode.trim();
+        }
+        return id != null ? String.format("NV-%04d", id) : null;
+    }
+
     @Builder.Default
     @Column(name = "is_active", nullable = false)
     private Boolean isActive = true;

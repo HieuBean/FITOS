@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450" width="600" height="450">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E2420"/>
+      <stop offset="100%" stop-color="#101411"/>
+    </linearGradient>
+    <radialGradient id="studioGlow" cx="50%" cy="44%" r="48%">
+      <stop offset="0%" stop-color="#D7FF3F" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#D7FF3F" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="floorShadow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#000000" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="shine" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.28"/>
+      <stop offset="35%" stop-color="#FFFFFF" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.22"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="600" height="450" fill="url(#bgGrad)"/>
+  <circle cx="300" cy="200" r="220" fill="url(#studioGlow)"/>
+  <ellipse cx="300" cy="392" rx="145" ry="20" fill="url(#floorShadow)"/>
+
+  <!-- Subtle studio podium line -->
+  <line x1="70" y1="392" x2="530" y2="392" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="1.5"/>
+
+  
+  <!-- Carry loop -->
+  <path d="M345 92 C378 88, 386 118, 355 124" fill="none" stroke="#171A16" stroke-width="10" stroke-linecap="round"/>
+  <!-- Flip spout -->
+  <rect x="268" y="64" width="44" height="24" rx="8" fill="#D7FF3F"/>
+  <!-- Dome Lid -->
+  <path d="M222 122 C222 92, 378 92, 378 122 L384 142 L216 142 Z" fill="#171A16"/>
+  <rect x="214" y="138" width="172" height="16" rx="6" fill="#D7FF3F"/>
+
+  <!-- Tapered Shaker Cup -->
+  <defs>
+    <linearGradient id="shaker_600 ML" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3C443F"/>
+      <stop offset="100%" stop-color="#202622"/>
+    </linearGradient>
+  </defs>
+  <polygon points="222,154 378,154 358,378 242,378" fill="url(#shaker_600 ML)"/>
+  <polygon points="222,154 378,154 358,378 242,378" fill="url(#shine)"/>
+
+  <!-- Wire whisk ball hint inside -->
+  <ellipse cx="300" cy="328" rx="34" ry="24" fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="2.5"/>
+  <ellipse cx="300" cy="328" rx="34" ry="12" fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="2.5"/>
+
+  <!-- Vertical FITOS print -->
+  <rect x="256" y="196" width="62" height="110" rx="10" fill="#111310" fill-opacity="0.55" stroke="#D7FF3F" stroke-opacity="0.6"/>
+  <text x="287" y="238" font-family="system-ui, Arial, sans-serif" font-size="18" font-weight="900" fill="#D7FF3F" text-anchor="middle">FITOS</text>
+  <text x="287" y="260" font-family="system-ui, Arial, sans-serif" font-size="11" font-weight="700" fill="#FFFFFF" text-anchor="middle">CLASSIC</text>
+  <text x="287" y="286" font-family="system-ui, Arial, sans-serif" font-size="13" font-weight="800" fill="#ECEDE6" text-anchor="middle">600 ML</text>
+
+  <line x1="344" y1="195" x2="358" y2="195" stroke="#D7FF3F" stroke-width="2" stroke-opacity="0.75"/><text x="338" y="199" font-family="Arial, sans-serif" font-size="9" fill="#ECEDE6" text-anchor="end" opacity="0.75">700</text><line x1="344" y1="235" x2="358" y2="235" stroke="#D7FF3F" stroke-width="2" stroke-opacity="0.75"/><text x="338" y="239" font-family="Arial, sans-serif" font-size="9" fill="#ECEDE6" text-anchor="end" opacity="0.75">500</text><line x1="344" y1="275" x2="358" y2="275" stroke="#D7FF3F" stroke-width="2" stroke-opacity="0.75"/><text x="338" y="279" font-family="Arial, sans-serif" font-size="9" fill="#ECEDE6" text-anchor="end" opacity="0.75">300</text><line x1="344" y1="315" x2="358" y2="315" stroke="#D7FF3F" stroke-width="2" stroke-opacity="0.75"/><text x="338" y="319" font-family="Arial, sans-serif" font-size="9" fill="#ECEDE6" text-anchor="end" opacity="0.75">150</text>
+
+
+  <!-- Bottom studio spec pill -->
+  <g transform="translate(300, 424)">
+    <rect x="-115" y="-13" width="230" height="24" rx="12" fill="#111310" fill-opacity="0.72" stroke="#FFFFFF" stroke-opacity="0.14"/>
+    <text x="0" y="3" font-family="system-ui, -apple-system, Arial, sans-serif" font-size="11" font-weight="700" fill="#ECEDE6" text-anchor="middle" letter-spacing="0.6">BÌNH LẮC SHAKER CÓ LÒ XO · 600ML</text>
+  </g>
+</svg>

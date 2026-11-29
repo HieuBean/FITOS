@@ -2,9 +2,10 @@ package com.fitos.customer.dto;
 
 import com.fitos.model.Customer;
 import com.fitos.model.Membership;
-import com.fitos.model.PtPackage;
 import com.fitos.model.Order;
 import com.fitos.model.Payment;
+import com.fitos.model.PtPackage;
+import com.fitos.promotion.PromotionDtos.VipStatus;
 import jakarta.validation.constraints.*;
 
 import java.math.BigDecimal;
@@ -30,20 +31,38 @@ public final class CustomerDtos {
     }
 
     public record CustomerListItem(Long id, String fullName, String email, String phone, String fitnessGoal,
-                                   OffsetDateTime createdAt, MembershipBrief membership) {
+                                   String gender, LocalDate dateOfBirth, String address, String notes,
+                                   boolean isVipManual, boolean isVip, String vipTier, String vipLabel,
+                                   int vipDiscountPercent, BigDecimal totalSpent, long paidOrders,
+                                   BigDecimal amountToVip, OffsetDateTime createdAt, MembershipBrief membership) {
+    }
+
+    public record CustomerSummaryKpi(long totalCustomers, long activeMembers, long vipCustomers,
+                                     BigDecimal totalRevenue) {
     }
 
     // ------------------------------------------------------------ detail (#31)
 
     public record CustomerProfile(Long id, Long userId, Long leadId, String fullName, String email, String phone,
-                                  LocalDate dateOfBirth, String gender, String fitnessGoal, String notes,
+                                  LocalDate dateOfBirth, String gender, String fitnessGoal, String address,
+                                  String notes, boolean isVipManual, boolean isVip, String vipTier, String vipLabel,
+                                  int vipDiscountPercent, BigDecimal amountToVip,
                                   OffsetDateTime createdAt, OffsetDateTime updatedAt) {
-        public static CustomerProfile from(Customer c) {
+        public static CustomerProfile from(Customer c, VipStatus vip) {
             OffsetDateTime cat = c.getCreatedAt() != null ? c.getCreatedAt().atOffset(ZoneOffset.UTC) : null;
             OffsetDateTime uat = c.getUpdatedAt() != null ? c.getUpdatedAt().atOffset(ZoneOffset.UTC) : null;
-            return new CustomerProfile(c.getId(), c.getUserId(), c.getLeadId(), c.getFullName(), c.getEmail(),
-                    c.getPhone(), c.getDateOfBirth(), c.getGender(), c.getFitnessGoal(), c.getNotes(),
-                    cat, uat);
+            return new CustomerProfile(
+                    c.getId(), c.getUserId(), c.getLeadId(), c.getFullName(), c.getEmail(),
+                    c.getPhone(), c.getDateOfBirth(), c.getGender(), c.getFitnessGoal(),
+                    c.getAddress(), c.getNotes(),
+                    Boolean.TRUE.equals(c.getIsVipManual()),
+                    vip != null && vip.isVip(),
+                    vip != null ? vip.vipTier() : "STANDARD",
+                    vip != null ? vip.vipLabel() : "Thành viên",
+                    vip != null ? vip.vipDiscountPercent() : 0,
+                    vip != null ? vip.amountToVip() : new BigDecimal("5000000.00"),
+                    cat, uat
+            );
         }
     }
 
@@ -69,23 +88,28 @@ public final class CustomerDtos {
     public record OrderResponse(
             Long id,
             String orderReference,
+            String orderType,
             Long customerId,
             String customerName,
             String customerEmail,
             String status,
+            BigDecimal subtotalAmount,
+            BigDecimal discountAmount,
+            String discountCode,
+            String discountReason,
             BigDecimal totalAmount,
             Instant createdAt,
             List<PaymentSummary> payments
     ) {
         public static OrderResponse from(Order o, String customerName, String customerEmail,
                                          List<PaymentSummary> payments) {
-            return new OrderResponse(o.getId(), o.getOrderReference(), o.getCustomerId(),
-                    customerName, customerEmail, o.getStatus(), o.getTotalAmount(),
+            return new OrderResponse(o.getId(), o.getOrderReference(), o.getOrderType(), o.getCustomerId(),
+                    customerName, customerEmail, o.getStatus(), o.getSubtotalAmount(), o.getDiscountAmount(),
+                    o.getDiscountCode(), o.getDiscountReason(), o.getTotalAmount(),
                     o.getCreatedAt(), payments);
         }
     }
 
-    /** Booking lớp học (bảng của C/D). noShowProbability có thể null nếu chưa gọi AI. */
     public record BookingItem(Long id, String className, OffsetDateTime sessionStart, String status,
                               OffsetDateTime bookedAt, Double noShowProbability) {
     }
@@ -101,7 +125,6 @@ public final class CustomerDtos {
                                 long visitsLast30Days, long workoutsLast30Days, OffsetDateTime lastVisitAt) {
     }
 
-    /** Customer 360 — gộp 4 module: CRM, Commerce, Booking, Workout. */
     public record CustomerDetailResponse(
             CustomerProfile profile,
             MembershipBrief currentMembership,
@@ -115,15 +138,32 @@ public final class CustomerDtos {
     ) {
     }
 
-    // ------------------------------------------------------------ update (#32)
+    // ------------------------------------------------------------ create / update (#32)
+
+    public record CreateCustomerRequest(
+            @NotBlank(message = "Họ tên không được để trống") @Size(max = 100) String fullName,
+            @NotBlank(message = "Số điện thoại không được để trống")
+            @Pattern(regexp = "^[0-9+()\\-\\s]{8,20}$", message = "Số điện thoại không hợp lệ") String phone,
+            @Email(message = "Email không hợp lệ") @Size(max = 100) String email,
+            @Past(message = "Ngày sinh phải ở quá khứ") LocalDate dateOfBirth,
+            @Pattern(regexp = "^(MALE|FEMALE|OTHER)?$", message = "Giới tính không hợp lệ") String gender,
+            @Size(max = 50) String fitnessGoal,
+            @Size(max = 255) String address,
+            @Size(max = 2000) String notes,
+            Boolean isVipManual
+    ) {
+    }
 
     public record UpdateCustomerRequest(
-            @NotBlank @Size(max = 100) String fullName,
-            @Pattern(regexp = "^[0-9+()\\-\\s]{8,20}$", message = "Invalid phone number") String phone,
-            @Past LocalDate dateOfBirth,
-            @Pattern(regexp = "^(MALE|FEMALE|OTHER)$", message = "gender must be MALE, FEMALE or OTHER") String gender,
+            @NotBlank(message = "Họ tên không được để trống") @Size(max = 100) String fullName,
+            @Pattern(regexp = "^[0-9+()\\-\\s]{8,20}$", message = "Số điện thoại không hợp lệ") String phone,
+            @Email(message = "Email không hợp lệ") @Size(max = 100) String email,
+            @Past(message = "Ngày sinh phải ở quá khứ") LocalDate dateOfBirth,
+            @Pattern(regexp = "^(MALE|FEMALE|OTHER)?$", message = "Giới tính không hợp lệ") String gender,
             @Size(max = 50) String fitnessGoal,
-            @Size(max = 2000) String notes
+            @Size(max = 255) String address,
+            @Size(max = 2000) String notes,
+            Boolean isVipManual
     ) {
     }
 }

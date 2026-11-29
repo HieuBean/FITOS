@@ -59,7 +59,7 @@ export default function RegisterPage() {
         password,
         studioId,
       });
-      router.push('/dashboard/member');
+      router.push('/');
     } catch (err: any) {
       console.error('Registration error', err);
       const message =

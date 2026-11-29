@@ -57,6 +57,7 @@ public class OrderService {
     private final OrderItemRepository orderItemRepository;
     private final ServicePlanRepository planRepository;
     private final CustomerRepository customerRepository;
+    private final com.fitos.promotion.PromotionService promotionService;
 
     @Transactional
     public OrderResponse create(OrderCreateRequest req) {
@@ -65,6 +66,7 @@ public class OrderService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hội viên: " + req.customerId()));
 
         BigDecimal subtotal = BigDecimal.ZERO;
+        int totalQty = 0;
         List<OrderItem> pendingItems = new ArrayList<>();
         for (OrderItemRequest itemRequest : req.items()) {
             ServicePlan plan = planRepository.findByIdAndStudioId(itemRequest.planId(), studioId)
@@ -76,38 +78,40 @@ public class OrderService {
             BigDecimal lineTotal = unitPrice.multiply(BigDecimal.valueOf(itemRequest.quantity()))
                     .setScale(2, RoundingMode.HALF_UP);
             subtotal = subtotal.add(lineTotal);
+            totalQty += itemRequest.quantity();
             pendingItems.add(OrderItem.builder()
                     .studioId(studioId)
+                    .itemType("PLAN")
                     .planId(plan.getId())
+                    .itemName(plan.getName())
                     .quantity(itemRequest.quantity())
                     .unitPrice(unitPrice)
                     .totalPrice(lineTotal)
                     .build());
         }
 
-        BigDecimal discount;
-        if (req.discountAmount() != null && req.discountAmount().compareTo(BigDecimal.ZERO) >= 0) {
-            discount = req.discountAmount().setScale(2, RoundingMode.HALF_UP);
-            if (discount.compareTo(subtotal) > 0) {
-                discount = subtotal;
-            }
-        } else {
-            BigDecimal discountRate = resolveDiscountRate(req.discountCode());
-            discount = subtotal.multiply(discountRate).setScale(2, RoundingMode.HALF_UP);
-        }
+        var promoEval = promotionService.applyAndConsume(
+                studioId,
+                customer.getId(),
+                subtotal,
+                Math.max(1, totalQty),
+                req.discountCode(),
+                req.discountAmount()
+        );
         BigDecimal tax = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
-        BigDecimal total = subtotal.subtract(discount).add(tax).setScale(2, RoundingMode.HALF_UP);
 
         Order order = Order.builder()
                 .studioId(studioId)
                 .customerId(customer.getId())
                 .orderReference(nextReference())
                 .status("PENDING")
-                .subtotalAmount(subtotal)
-                .discountAmount(discount)
+                .subtotalAmount(promoEval.originalAmount())
+                .discountAmount(promoEval.totalDiscount())
                 .taxAmount(tax)
-                .totalAmount(total)
-                .discountCode(req.discountCode() == null ? null : req.discountCode().trim().toUpperCase())
+                .totalAmount(promoEval.finalAmount())
+                .discountCode(promoEval.appliedCode())
+                .promotionId(promoEval.appliedPromotionId())
+                .discountReason(promoEval.discountReason())
                 .notes(req.notes())
                 .createdBy(currentUserId())
                 .build();
@@ -117,7 +121,7 @@ public class OrderService {
         pendingItems.forEach(item -> item.setOrderId(orderId));
         List<OrderItem> savedItems = orderItemRepository.saveAll(pendingItems);
 
-        log.info("Created order {} for customer {} total {}", order.getOrderReference(), customer.getId(), total);
+        log.info("Created order {} for customer {} total {}", order.getOrderReference(), customer.getId(), order.getTotalAmount());
         return toResponse(order, customer.getFullName(), savedItems);
     }
 
@@ -234,7 +238,7 @@ public class OrderService {
                 .toList();
         return new OrderResponse(order.getId(), order.getCustomerId(), customerName, order.getOrderReference(),
                 order.getStatus(), order.getSubtotalAmount(), order.getDiscountAmount(), order.getTaxAmount(),
-                order.getTotalAmount(), order.getDiscountCode(), order.getNotes(), itemResponses,
+                order.getTotalAmount(), order.getDiscountCode(), order.getDiscountReason(), order.getNotes(), itemResponses,
                 order.getCreatedAt(), order.getUpdatedAt());
     }
 }

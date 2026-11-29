@@ -34,33 +34,37 @@ const allNavGroups: NavGroup[] = [
     ],
   },
   {
-    label: 'BÁN HÀNG TẠI QUẦY',
+    label: 'BÁN HÀNG & NHẬP KHO',
     roles: ['RECEPTIONIST'],
     links: [
       { href: '/dashboard/pos', label: 'Bán tại quầy (POS)' },
-      { href: '/dashboard/retail-orders', label: 'Đơn bán lẻ' },
+      { href: '/dashboard/purchase-receipts', label: 'Phiếu nhập hàng' },
     ],
   },
   {
-    label: 'HÓA ĐƠN',
+    label: 'ĐƠN HÀNG & HÓA ĐƠN',
     roles: ['MANAGER', 'RECEPTIONIST'],
-    links: [{ href: '/dashboard/invoices', label: 'Danh sách & chi tiết hóa đơn' }],
+    links: [
+      { href: '/dashboard/retail-orders', label: 'Đơn đặt hàng & Xác nhận' },
+      { href: '/dashboard/invoices', label: 'Danh sách & chi tiết hóa đơn' },
+    ],
   },
   {
-    label: 'DANH MỤC & KHO',
+    label: 'DANH MỤC, KHO & KHUYẾN MÃI',
     roles: ['MANAGER'],
     links: [
       { href: '/dashboard/plans', label: 'Gói dịch vụ' },
-      { href: '/dashboard/retail', label: 'Sản phẩm & Tồn kho' },
+      { href: '/dashboard/retail', label: 'Sản phẩm, NCC & Tồn kho' },
+      { href: '/dashboard/promotions', label: 'Khuyến mãi & Mã giảm giá' },
     ],
   },
   {
-    label: 'VẬN HÀNH STUDIO',
-    roles: ['RECEPTIONIST', 'TRAINER'],
+    label: 'VẬN HÀNH & KHÁCH HÀNG',
+    roles: ['MANAGER', 'RECEPTIONIST', 'TRAINER'],
     links: [
       { href: '/dashboard/schedule', label: 'Lịch biểu phòng tập' },
       { href: '/dashboard/bookings', label: 'Danh sách đặt chỗ' },
-      { href: '/dashboard/customers', label: 'Quản lý hội viên' },
+      { href: '/dashboard/customers', label: 'Khách hàng & KH VIP' },
     ],
   },
   {
@@ -85,19 +89,6 @@ const allNavGroups: NavGroup[] = [
     label: 'NHÂN SỰ',
     roles: ['MANAGER'],
     links: [{ href: '/dashboard/staff', label: 'Lễ tân & Huấn luyện viên' }],
-  },
-  {
-    label: 'HỘI VIÊN',
-    roles: ['MEMBER'],
-    links: [
-      { href: '/dashboard/member', label: 'Trang cá nhân' },
-      { href: '/dashboard/member/book', label: 'Đặt lịch tập' },
-      { href: '/dashboard/member/workout-log', label: 'Ghi nhật ký tập' },
-      { href: '/dashboard/member/progress', label: 'Tiến trình tập luyện' },
-      { href: '/dashboard/member/ai-coach', label: 'Trợ lý HLV AI' },
-      { href: '/dashboard/member/payments', label: 'Lịch sử thanh toán' },
-      { href: '/dashboard/member/profile', label: 'Hồ sơ tài khoản' },
-    ],
   },
 ];
 
@@ -159,7 +150,6 @@ export default function Sidebar() {
 
   const getStudioSubtitle = () => {
     if (currentRole === 'ADMIN') return 'Quản trị tài khoản';
-    if (currentRole === 'MEMBER') return 'Cổng Hội Viên · Chi nhánh TT';
     if (currentRole === 'TRAINER') return 'Không gian HLV · Chi nhánh TT';
     return 'Quản lý Studio · Chi nhánh TT';
   };

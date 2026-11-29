@@ -62,10 +62,11 @@ public class AnalyticsService {
                   AND r.created_at>=? AND r.created_at<?
                 UNION ALL
                 SELECT p.id, p.id, 'PURCHASE', p.receipt_no, p.supplier_name,
-                       COALESCE(u.full_name,'Chưa xác định'), p.confirmed_at, p.total_amount,
-                       NULL::bigint, NULL::bigint
+                       COALESCE(ur.full_name, uc.full_name, 'Chưa xác định'), p.confirmed_at, p.total_amount,
+                       COALESCE(p.responsible_user_id, p.created_by), NULL::bigint
                 FROM purchase_receipts p
-                LEFT JOIN users u ON u.id=p.created_by AND u.studio_id=p.studio_id
+                LEFT JOIN users ur ON ur.id=p.responsible_user_id
+                LEFT JOIN users uc ON uc.id=p.created_by
                 WHERE p.studio_id=? AND p.status='CONFIRMED'
                   AND p.confirmed_at>=? AND p.confirmed_at<?
             )
@@ -244,6 +245,114 @@ public class AnalyticsService {
         return new Overview(start, end, year, rangeIncome, rangeExpense,
                 rangeIncome.subtract(rangeExpense), months, quarters, years,
                 employees, customers, products);
+    }
+
+    @Transactional(readOnly = true)
+    public ExtendedSummary extendedSummary(LocalDate from, LocalDate to) {
+        LocalDate today = LocalDate.now(ZONE);
+        LocalDate start = from == null ? LocalDate.of(today.getYear(), 1, 1) : from;
+        LocalDate end = to == null ? today : to;
+        if (start.isAfter(end)) {
+            throw new BadRequestException("Khoảng ngày không hợp lệ");
+        }
+        Long studioId = StudioContext.currentStudioId();
+        Timestamp fromTs = Timestamp.from(start.atStartOfDay(ZONE).toInstant());
+        Timestamp toTs = Timestamp.from(end.plusDays(1).atStartOfDay(ZONE).toInstant());
+
+        record DiscountAgg(BigDecimal gross, BigDecimal disc, BigDecimal net, long count) {}
+        DiscountAgg agg = jdbc.queryForObject("""
+                SELECT COALESCE(SUM(o.subtotal_amount), 0),
+                       COALESCE(SUM(o.discount_amount), 0),
+                       COALESCE(SUM(o.total_amount), 0),
+                       COUNT(*) FILTER (WHERE o.discount_amount > 0)
+                FROM orders o
+                WHERE o.studio_id = ? AND o.status = 'PAID' AND o.order_type <> 'RETAIL_RETURN'
+                  AND COALESCE(o.paid_at, o.created_at) >= ? AND COALESCE(o.paid_at, o.created_at) < ?
+                """, (rs, row) -> new DiscountAgg(
+                rs.getBigDecimal(1), rs.getBigDecimal(2), rs.getBigDecimal(3), rs.getLong(4)
+        ), studioId, fromTs, toTs);
+
+        List<SupplierStat> suppliers = jdbc.query("""
+                SELECT pr.supplier_id, sup.code, pr.supplier_name,
+                       COUNT(*) AS receipt_count, COALESCE(SUM(pr.total_amount), 0) AS total_amount
+                FROM purchase_receipts pr
+                LEFT JOIN suppliers sup ON sup.id = pr.supplier_id AND sup.studio_id = pr.studio_id
+                WHERE pr.studio_id = ? AND pr.status = 'CONFIRMED'
+                  AND pr.confirmed_at >= ? AND pr.confirmed_at < ?
+                GROUP BY pr.supplier_id, sup.code, pr.supplier_name
+                ORDER BY total_amount DESC, receipt_count DESC
+                """, (rs, row) -> new SupplierStat(
+                (Long) rs.getObject(1), rs.getString(2), rs.getString(3),
+                rs.getLong(4), rs.getBigDecimal(5)
+        ), studioId, fromTs, toTs);
+
+        List<PurchaseStaffStat> purchaseStaff = jdbc.query("""
+                SELECT COALESCE(pr.responsible_user_id, pr.created_by) AS staff_id,
+                       COALESCE(ur.full_name, uc.full_name, 'Chưa xác định') AS staff_name,
+                       COUNT(*) AS receipt_count,
+                       COALESCE(SUM(pr.total_amount), 0) AS total_amount
+                FROM purchase_receipts pr
+                LEFT JOIN users ur ON ur.id = pr.responsible_user_id
+                LEFT JOIN users uc ON uc.id = pr.created_by
+                WHERE pr.studio_id = ? AND pr.status = 'CONFIRMED'
+                  AND pr.confirmed_at >= ? AND pr.confirmed_at < ?
+                GROUP BY COALESCE(pr.responsible_user_id, pr.created_by), COALESCE(ur.full_name, uc.full_name, 'Chưa xác định')
+                ORDER BY total_amount DESC, receipt_count DESC
+                """, (rs, row) -> new PurchaseStaffStat(
+                (Long) rs.getObject(1), rs.getString(2), rs.getLong(3), rs.getBigDecimal(4)
+        ), studioId, fromTs, toTs);
+
+        List<PromotionStat> promotions = jdbc.query("""
+                SELECT COALESCE(o.discount_code, 'KM TỰ ĐỘNG / VIP') AS code,
+                       COUNT(*) AS order_count,
+                       COALESCE(SUM(o.discount_amount), 0) AS total_discount,
+                       COALESCE(SUM(o.total_amount), 0) AS net_revenue
+                FROM orders o
+                WHERE o.studio_id = ? AND o.status = 'PAID' AND o.order_type <> 'RETAIL_RETURN'
+                  AND o.discount_amount > 0
+                  AND COALESCE(o.paid_at, o.created_at) >= ? AND COALESCE(o.paid_at, o.created_at) < ?
+                GROUP BY COALESCE(o.discount_code, 'KM TỰ ĐỘNG / VIP')
+                ORDER BY total_discount DESC, order_count DESC
+                """, (rs, row) -> new PromotionStat(
+                rs.getString(1), rs.getLong(2), rs.getBigDecimal(3), rs.getBigDecimal(4)
+        ), studioId, fromTs, toTs);
+
+        List<VipCustomerStat> vipCustomers = jdbc.query("""
+                SELECT * FROM (
+                    SELECT c.id, c.full_name, c.phone, c.is_vip_manual,
+                           COALESCE((SELECT COUNT(*) FROM orders o
+                                     WHERE o.studio_id = c.studio_id AND o.customer_id = c.id
+                                       AND o.status = 'PAID' AND o.order_type <> 'RETAIL_RETURN'), 0) AS order_count,
+                           COALESCE((SELECT SUM(o.total_amount) FROM orders o
+                                     WHERE o.studio_id = c.studio_id AND o.customer_id = c.id
+                                       AND o.status = 'PAID' AND o.order_type <> 'RETAIL_RETURN'), 0)
+                           - COALESCE((SELECT SUM(r.total_amount) FROM orders r
+                                       WHERE r.studio_id = c.studio_id AND r.customer_id = c.id
+                                         AND r.status = 'REFUNDED' AND r.order_type = 'RETAIL_RETURN'), 0) AS net_spent
+                    FROM customers c
+                    WHERE c.studio_id = ?
+                ) t
+                WHERE t.net_spent > 0 OR t.is_vip_manual = TRUE
+                ORDER BY t.net_spent DESC
+                LIMIT 20
+                """, (rs, row) -> {
+            var vip = com.fitos.promotion.PromotionService.buildVipStatus(
+                    rs.getBigDecimal("net_spent"), rs.getLong("order_count"), rs.getBoolean("is_vip_manual"));
+            return new VipCustomerStat(
+                    rs.getLong("id"), rs.getString("full_name"), rs.getString("phone"),
+                    vip.vipLabel(), rs.getLong("order_count"), vip.netSpent());
+        }, studioId);
+
+        return new ExtendedSummary(
+                agg == null ? ZERO : agg.gross(),
+                agg == null ? ZERO : agg.disc(),
+                agg == null ? ZERO : agg.net(),
+                agg == null ? 0 : agg.count(),
+                suppliers,
+                purchaseStaff,
+                promotions,
+                vipCustomers
+        );
     }
 
     private Period period(String label, List<Sale> sales, List<Purchase> purchases,

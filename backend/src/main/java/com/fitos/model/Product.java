@@ -74,7 +74,7 @@ public class Product {
     @Column(name = "track_inventory", nullable = false)
     private Boolean trackInventory = true;
 
-    @Column(name = "image_url", length = 500)
+    @Column(name = "image_url", length = 2000)
     private String imageUrl;
 
     @Builder.Default
