@@ -3,6 +3,7 @@ package com.fitos.promotion;
 import com.fitos.common.security.Roles;
 import com.fitos.promotion.PromotionDtos.PreviewPricingRequest;
 import com.fitos.promotion.PromotionDtos.PricingPreviewResponse;
+import com.fitos.promotion.PromotionDtos.PromotionAppliedOrder;
 import com.fitos.promotion.PromotionDtos.PromotionResponse;
 import com.fitos.promotion.PromotionDtos.SavePromotionRequest;
 import com.fitos.security.StudioContext;
@@ -32,6 +33,12 @@ public class PromotionController {
     @PreAuthorize(Roles.STAFF)
     public PromotionResponse get(@PathVariable Long id) {
         return promotionService.get(id);
+    }
+
+    @GetMapping("/{id}/orders")
+    @PreAuthorize(Roles.STAFF)
+    public List<PromotionAppliedOrder> listAppliedOrders(@PathVariable Long id) {
+        return promotionService.listAppliedOrders(id);
     }
 
     @PostMapping

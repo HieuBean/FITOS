@@ -7,12 +7,29 @@ import { formatCurrency } from '@/lib/contracts';
 
 type Tab = 'day' | 'period' | 'people' | 'products' | 'extended';
 type PeriodMode = 'quarters' | 'months' | 'years';
+type PeoplePeriodMode = 'years' | 'quarters' | 'months';
 type Period = { label: string; income: number; expense: number; balance: number };
 type MatrixRow = { id: number | null; name: string; values: number[]; total: number };
 type Matrix = { columns: string[]; rows: MatrixRow[]; totals: number[]; grandTotal: number };
-type Overview = { from: string; to: string; year: number; rangeIncome: number; rangeExpense: number;
-  rangeBalance: number; months: Period[]; quarters: Period[]; years: Period[];
-  employees: Matrix; customers: Matrix; products: Matrix };
+type Overview = {
+  from: string;
+  to: string;
+  year: number;
+  rangeIncome: number;
+  rangeExpense: number;
+  rangeBalance: number;
+  months: Period[];
+  quarters: Period[];
+  years: Period[];
+  employees: Matrix;
+  customers: Matrix;
+  products: Matrix;
+  employeesByMonth?: Matrix;
+  employeesByQuarter?: Matrix;
+  customersByMonth?: Matrix;
+  customersByQuarter?: Matrix;
+  top10Products?: Matrix;
+};
 type ExtendedSummary = {
   grossBeforeDiscount: number;
   totalDiscountGiven: number;
@@ -38,6 +55,7 @@ const tabs: { id: Tab; label: string }[] = [
   { id: 'people', label: 'Theo NV / KH' }, { id: 'products', label: 'Theo Sản phẩm' },
   { id: 'extended', label: 'NCC · KM · KH VIP' },
 ];
+const QUARTER_COLORS = ['#8BBE43', '#2E8B57', '#E09F1F', '#3A5B61'];
 const inputClass = 'h-10 rounded-lg border border-[#D2D7CA] bg-white px-3 text-sm text-[#171B16] focus:border-[#657F00] focus:outline-none focus:ring-2 focus:ring-[#D7FF3F]';
 const buttonClass = 'h-10 rounded-lg px-4 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#526B00] disabled:opacity-50';
 const money = (value: number | null | undefined) => formatCurrency(Number(value ?? 0));
@@ -66,7 +84,7 @@ function MatrixTable({ matrix, firstLabel, filter = '', onCellDoubleClick }: { m
   const totals = filter ? matrix.columns.map((_, index) => rows.reduce((sum, row) => sum + Number(row.values[index] ?? 0), 0)) : matrix.totals;
   const grandTotal = filter ? rows.reduce((sum, row) => sum + Number(row.total), 0) : matrix.grandTotal;
   const changeSort = (index: number) => setSort((current) => ({ index, ascending: current.index === index ? !current.ascending : false }));
-  return <div className="overflow-x-auto rounded-xl border border-[#E0E4DA]">
+  return <div className="overflow-x-auto rounded-xl border border-[#E0E4DA] bg-white">
     <table className="w-full min-w-[620px] text-sm">
       <thead className="bg-[#F2F5EA] text-[#37422C]"><tr>
         <th scope="col" className="sticky left-0 bg-[#F2F5EA] px-4 py-3 text-left font-bold">{firstLabel}</th>
@@ -101,10 +119,13 @@ function ReportsContent() {
   const [year, setYear] = useState(currentYear);
   const [fromYear, setFromYear] = useState(currentYear - 2);
   const [toYear, setToYear] = useState(currentYear);
-  const [availableYears, setAvailableYears] = useState<number[]>([currentYear]);
+  const [availableYears, setAvailableYears] = useState<number[]>([currentYear - 2, currentYear - 1, currentYear]);
   const [mode, setMode] = useState<PeriodMode>('quarters');
   const [peopleType, setPeopleType] = useState<'employees' | 'customers'>('employees');
+  const [peoplePeriod, setPeoplePeriod] = useState<PeoplePeriodMode>('years');
+  const [peopleSearch, setPeopleSearch] = useState('');
   const [productSearch, setProductSearch] = useState('');
+  const [top10Only, setTop10Only] = useState(true);
   const [applied, setApplied] = useState({ from, to, year, fromYear, toYear, version: 0 });
   const [overview, setOverview] = useState<Overview | null>(null);
   const [extended, setExtended] = useState<ExtendedSummary | null>(null);
@@ -130,9 +151,11 @@ function ReportsContent() {
     api.get<{ years: number[] }>('/analytics/available-years').then(({ data }) => {
       if (!active || !data.years?.length) return;
       setAvailableYears(data.years);
-      setFromYear(data.years[0]);
-      setToYear(data.years[data.years.length - 1]);
-      setApplied((value) => ({ ...value, fromYear: data.years[0], toYear: data.years[data.years.length - 1] }));
+      const startY = Math.max(data.years[0], data.years[data.years.length - 1] - 2);
+      const endY = data.years[data.years.length - 1];
+      setFromYear(startY);
+      setToYear(endY);
+      setApplied((value) => ({ ...value, fromYear: startY, toYear: endY }));
     }).catch(() => { if (active) setError('Không tải được danh sách năm có dữ liệu.'); });
     return () => { active = false; };
   }, []);
@@ -196,8 +219,27 @@ function ReportsContent() {
       to: `${applied.year}-${String(lastMonth).padStart(2, '0')}-${dayEnd(applied.year, lastMonth)}` };
   }
 
+  function peopleCellDates(colIndex: number, colLabel: string): Pick<Drill, 'from' | 'to'> {
+    if (peoplePeriod === 'years') {
+      return { from: `${colLabel}-01-01`, to: `${colLabel}-12-31` };
+    }
+    if (peoplePeriod === 'quarters') {
+      const startMonth = colIndex * 3 + 1;
+      const endMonth = startMonth + 2;
+      return {
+        from: `${applied.year}-${String(startMonth).padStart(2, '0')}-01`,
+        to: `${applied.year}-${String(endMonth).padStart(2, '0')}-${dayEnd(applied.year, endMonth)}`,
+      };
+    }
+    const m = colIndex + 1;
+    return {
+      from: `${applied.year}-${String(m).padStart(2, '0')}-01`,
+      to: `${applied.year}-${String(m).padStart(2, '0')}-${dayEnd(applied.year, m)}`,
+    };
+  }
+
   function applyFilters() {
-    if ((tab === 'day' && invalidDates) || (tab === 'people' && invalidYears)) return;
+    if ((tab === 'day' && invalidDates) || (tab === 'people' && peoplePeriod === 'years' && invalidYears)) return;
     setPage(0);
     setApplied({ from, to, year, fromYear, toYear, version: applied.version + 1 });
   }
@@ -206,8 +248,8 @@ function ReportsContent() {
     if (exporting) return;
     setExporting(true);
     try {
-      const exportFrom = tab === 'day' ? applied.from : tab === 'people' ? `${applied.fromYear}-01-01` : `${applied.year}-01-01`;
-      const exportTo = tab === 'day' ? applied.to : tab === 'people' ? `${applied.toYear}-12-31` : `${applied.year}-12-31`;
+      const exportFrom = tab === 'day' ? applied.from : (tab === 'people' && peoplePeriod === 'years') ? `${applied.fromYear}-01-01` : `${applied.year}-01-01`;
+      const exportTo = tab === 'day' ? applied.to : (tab === 'people' && peoplePeriod === 'years') ? `${applied.toYear}-12-31` : `${applied.year}-12-31`;
       const response = await api.get(`/analytics/export.${extension}`, {
         params: { from: exportFrom, to: exportTo, year: applied.year,
           fromYear: applied.fromYear, toYear: applied.toYear }, responseType: 'blob',
@@ -223,7 +265,33 @@ function ReportsContent() {
   }
 
   const periods = overview?.[mode] ?? [];
-  const matrix = tab === 'products' ? overview?.products : overview?.[peopleType];
+  const peopleMatrix: Matrix | undefined = useMemo(() => {
+    if (!overview) return undefined;
+    if (peopleType === 'employees') {
+      if (peoplePeriod === 'months') return overview.employeesByMonth ?? overview.employees;
+      if (peoplePeriod === 'quarters') return overview.employeesByQuarter ?? overview.employees;
+      return overview.employees;
+    }
+    if (peoplePeriod === 'months') return overview.customersByMonth ?? overview.customers;
+    if (peoplePeriod === 'quarters') return overview.customersByQuarter ?? overview.customers;
+    return overview.customers;
+  }, [overview, peopleType, peoplePeriod]);
+
+  const top10ProductsRows = useMemo(() => {
+    if (!overview) return [];
+    return (overview.top10Products?.rows ?? overview.products.rows.slice(0, 10));
+  }, [overview]);
+
+  const activeProductsMatrix: Matrix | undefined = useMemo(() => {
+    if (!overview) return undefined;
+    if (top10Only && overview.top10Products) return overview.top10Products;
+    return overview.products;
+  }, [overview, top10Only]);
+
+  const maxQuarterProductVal = useMemo(() => {
+    return Math.max(1, ...top10ProductsRows.flatMap((r) => r.values.map((v) => Number(v || 0))));
+  }, [top10ProductsRows]);
+
   const maxChart = Math.max(1, ...periods.flatMap((item) => [Number(item.income), Number(item.expense)]));
   const yearOptions = availableYears.includes(year) ? availableYears : [...availableYears, year].sort((a, b) => a - b);
 
@@ -231,7 +299,7 @@ function ReportsContent() {
     <div className="border-b border-[#DADDD3] bg-white px-4 py-6 md:px-8">
       <div className="mx-auto max-w-7xl">
         <h1 className="text-2xl font-bold">Thống kê</h1>
-        <p className="mt-1 text-sm text-[#5E625A]">Theo dõi hóa đơn, thu chi và doanh thu của studio.</p>
+        <p className="mt-1 text-sm text-[#5E625A]">Theo dõi hóa đơn, tổng thu - tổng chi theo Tháng/Quý/Năm (3 năm gần nhất), Top 10 sản phẩm 4 quý và doanh thu Nhân viên / Khách hàng.</p>
         <div role="tablist" aria-label="Các mục thống kê" className="mt-6 flex gap-1 overflow-x-auto border-b border-[#DEE2D5]">
           {tabs.map((item) => <button key={item.id} type="button" role="tab" id={`tab-${item.id}`}
             aria-controls={`panel-${item.id}`} aria-selected={tab === item.id}
@@ -247,24 +315,55 @@ function ReportsContent() {
             <label className="flex flex-col gap-1 text-sm font-medium">Từ ngày<input type="date" value={from} onChange={(event) => setFrom(event.target.value)} aria-invalid={invalidDates} className={inputClass} /></label>
             <label className="flex flex-col gap-1 text-sm font-medium">Đến ngày<input type="date" value={to} onChange={(event) => setTo(event.target.value)} aria-invalid={invalidDates} className={inputClass} /></label>
           </div>{invalidDates && <p role="alert" className="text-xs text-red-700">Chọn đủ ngày; Từ ngày không được sau Đến ngày.</p>}</div>}
-          {(tab === 'period' || tab === 'products') && <label className="flex flex-col gap-1 text-sm font-medium">Năm<select value={year} onChange={(event) => setYear(Number(event.target.value))} className={inputClass}>
-            {yearOptions.map((item) => <option key={item} value={item}>{item}</option>)}
-          </select></label>}
+
+          {(tab === 'period' || tab === 'products' || (tab === 'people' && peoplePeriod !== 'years')) && (
+            <label className="flex flex-col gap-1 text-sm font-medium">Năm<select value={year} onChange={(event) => setYear(Number(event.target.value))} className={inputClass}>
+              {yearOptions.map((item) => <option key={item} value={item}>{item}</option>)}
+            </select></label>
+          )}
+
           {tab === 'period' && <fieldset className="flex items-center gap-3 pb-2 text-sm"><legend className="sr-only">Thống kê theo kỳ</legend>
             {([['quarters', 'Quý'], ['months', 'Tháng'], ['years', 'Năm']] as const).map(([value, label]) => <label key={value} className="flex items-center gap-1.5"><input type="radio" name="period-mode" checked={mode === value} onChange={() => setMode(value)} />{label}</label>)}
           </fieldset>}
+
           {tab === 'people' && <>
             <label className="flex flex-col gap-1 text-sm font-medium">Thống kê theo<select value={peopleType} onChange={(event) => setPeopleType(event.target.value as 'employees' | 'customers')} className={inputClass}>
-              <option value="employees">Nhân viên</option><option value="customers">Khách hàng</option>
+              <option value="employees">Nhân viên bán hàng</option><option value="customers">Khách hàng mua hàng</option>
             </select></label>
-            <label className="flex flex-col gap-1 text-sm font-medium">Từ năm<select value={fromYear} onChange={(event) => setFromYear(Number(event.target.value))} className={inputClass}>{availableYears.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
-            <label className="flex flex-col gap-1 text-sm font-medium">Đến năm<select value={toYear} onChange={(event) => setToYear(Number(event.target.value))} className={inputClass}>{availableYears.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
+            <fieldset className="flex items-center gap-3 pb-2 text-sm">
+              <legend className="sr-only">Kỳ thống kê NV/KH</legend>
+              {([['months', 'Theo Tháng'], ['quarters', 'Theo Quý'], ['years', 'Theo Năm']] as const).map(([val, lbl]) => (
+                <label key={val} className="flex items-center gap-1.5 cursor-pointer">
+                  <input type="radio" name="people-period-mode" checked={peoplePeriod === val} onChange={() => setPeoplePeriod(val)} />
+                  {lbl}
+                </label>
+              ))}
+            </fieldset>
+            {peoplePeriod === 'years' && <>
+              <label className="flex flex-col gap-1 text-sm font-medium">Từ năm<select value={fromYear} onChange={(event) => setFromYear(Number(event.target.value))} className={inputClass}>{availableYears.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
+              <label className="flex flex-col gap-1 text-sm font-medium">Đến năm<select value={toYear} onChange={(event) => setToYear(Number(event.target.value))} className={inputClass}>{availableYears.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
+            </>}
+            <label className="flex min-w-[200px] flex-1 flex-col gap-1 text-sm font-medium">
+              Tìm {peopleType === 'employees' ? 'Mã NV / Tên NV' : 'Tên KH'}
+              <input type="search" value={peopleSearch} onChange={(e) => setPeopleSearch(e.target.value)} placeholder={peopleType === 'employees' ? 'VD: NV-0101, Minh Anh...' : 'Nhập tên khách hàng...'} className={inputClass} />
+            </label>
           </>}
-          {tab === 'products' && <label className="flex min-w-[220px] flex-1 flex-col gap-1 text-sm font-medium">Tìm sản phẩm<input type="search" value={productSearch} onChange={(event) => setProductSearch(event.target.value)} placeholder="Tên sản phẩm" className={inputClass} /></label>}
-          <button type="button" onClick={applyFilters} disabled={loading || (tab === 'day' && invalidDates) || (tab === 'people' && invalidYears)} className={`${buttonClass} bg-[#D7FF3F] text-[#171B16]`}>Thống kê</button>
+
+          {tab === 'products' && <>
+            <label className="flex min-w-[220px] flex-1 flex-col gap-1 text-sm font-medium">Tìm sản phẩm<input type="search" value={productSearch} onChange={(event) => setProductSearch(event.target.value)} placeholder="Tên sản phẩm" className={inputClass} /></label>
+            <button
+              type="button"
+              onClick={() => setTop10Only((v) => !v)}
+              className={`${buttonClass} border ${top10Only ? 'border-[#171B16] bg-[#171B16] text-[#D7FF3F]' : 'border-[#D2D7CA] bg-white text-[#171B16]'}`}
+            >
+              {top10Only ? '★ Đang lọc Top 10 SP' : 'Hiện tất cả SP'}
+            </button>
+          </>}
+
+          <button type="button" onClick={applyFilters} disabled={loading || (tab === 'day' && invalidDates) || (tab === 'people' && peoplePeriod === 'years' && invalidYears)} className={`${buttonClass} bg-[#D7FF3F] text-[#171B16]`}>Thống kê</button>
           <button type="button" onClick={() => setApplied((value) => ({ ...value, version: value.version + 1 }))} disabled={loading} className={`${buttonClass} border border-[#D2D7CA] bg-white`}>Làm mới</button>
         </div>
-        {tab === 'people' && invalidYears && <p role="alert" className="mt-2 text-sm text-red-700">Từ năm không được sau Đến năm.</p>}
+        {tab === 'people' && peoplePeriod === 'years' && invalidYears && <p role="alert" className="mt-2 text-sm text-red-700">Từ năm không được sau Đến năm.</p>}
       </section>
 
       {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
@@ -290,7 +389,7 @@ function ReportsContent() {
         </div>
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,0.8fr)]">
           <section aria-label="Danh sách chứng từ" className="rounded-xl border border-[#DADDD3] bg-white p-4">
-            <h3 className="font-bold">Danh sách hóa đơn và phiếu nhập</h3>
+            <h3 className="font-bold">Danh sách hóa đơn và phiếu nhập (Main Form)</h3>
             {!transactions?.content.length ? <p className="mt-4 text-sm text-[#697165]">Không có dữ liệu trong khoảng đã chọn.</p> : <div className="mt-3 max-h-[470px] space-y-2 overflow-y-auto">
               {transactions.content.map((row) => <button key={`${row.type}-${row.id}`} type="button" onClick={() => setSelected(row)} aria-pressed={selected?.id === row.id && selected.type === row.type}
                 className={`flex w-full items-center justify-between gap-3 rounded-lg border p-3 text-left text-sm ${selected?.id === row.id && selected.type === row.type ? 'border-[#657F00] bg-[#F1F9DC]' : 'border-[#E0E4DA] hover:bg-[#F9FAF6]'}`}>
@@ -305,7 +404,7 @@ function ReportsContent() {
             </div>
           </section>
           <section aria-label="Chi tiết chứng từ" className="rounded-xl border border-[#DADDD3] bg-white p-4">
-            <h3 className="font-bold">Chi tiết chứng từ</h3>
+            <h3 className="font-bold">Chi tiết chứng từ (Sub Form)</h3>
             {!selected ? <p className="mt-4 text-sm text-[#697165]">Chọn một chứng từ ở danh sách bên trái.</p> : <>
               <div className="mt-3 rounded-lg bg-[#F5F7F1] p-4 text-sm">
                 <p className="font-bold">{selected.reference}</p><p className="mt-1">{selected.partyName}</p>
@@ -324,19 +423,141 @@ function ReportsContent() {
         <div className="overflow-x-auto rounded-xl border border-[#DADDD3] bg-white"><table className="w-full min-w-[700px] text-sm"><thead className="bg-[#F2F5EA]"><tr><th scope="col" className="px-4 py-3 text-left">{mode === 'years' ? 'Năm' : applied.year}</th>{periods.map((row) => <th scope="col" key={row.label} className="px-3 py-3 text-right">{mode === 'months' ? `T${row.label.slice(0, 2)}` : row.label}</th>)}<th scope="col" className="px-4 py-3 text-right">TC</th></tr></thead><tbody>
           {([['Tổng thu (HD)', 'income'], ['Tổng chi (PNH)', 'expense'], ['Lợi nhuận', 'balance']] as const).map(([label, key]) => { const total = periods.reduce((sum, row) => sum + Number(row[key]), 0); return <tr key={key} className="border-t border-[#E7EAE2] even:bg-[#FAFBF8]"><th scope="row" className="whitespace-nowrap px-4 py-3 text-left font-semibold">{label}</th>{periods.map((row) => <td key={row.label} onDoubleClick={() => openDrill({ label: `${label} · ${row.label}`, ...periodDates(row), kind: key === 'income' ? 'SALE' : key === 'expense' ? 'PURCHASE' : undefined })} title="Bấm đúp để xem hóa đơn" className={`cursor-pointer px-3 py-3 text-right font-mono text-xs tabular-nums hover:bg-[#EEF5DD] ${key === 'balance' ? Number(row.balance) < 0 ? 'text-[#B23732]' : 'text-[#246D44]' : ''}`}>{money(row[key])}</td>)}<td className={`px-4 py-3 text-right font-mono text-xs font-bold ${key === 'balance' ? total < 0 ? 'text-[#B23732]' : 'text-[#246D44]' : ''}`}>{money(total)}</td></tr>; })}
         </tbody></table></div>
-        <section aria-label="Biểu đồ thu chi" className="rounded-xl border border-[#DADDD3] bg-white p-5"><h3 className="font-bold">Thu và chi theo kỳ</h3><div className="mt-5 flex h-48 min-w-0 items-end gap-2 overflow-x-auto border-b border-[#DADDD3] pb-1">{periods.map((row) => <div key={row.label} className="flex h-full min-w-[58px] flex-1 flex-col justify-end"><div className="flex h-[160px] items-end justify-center gap-1"><div title={`${row.label} thu ${money(row.income)}`} className="w-4 rounded-t bg-[#8BBE43]" style={{ height: `${Math.max(2, Number(row.income) / maxChart * 150)}px` }} /><div title={`${row.label} chi ${money(row.expense)}`} className="w-4 rounded-t bg-[#3A5B61]" style={{ height: `${Math.max(2, Number(row.expense) / maxChart * 150)}px` }} /></div><span className="mt-1 text-center text-xs">{mode === 'months' ? `T${row.label.slice(0, 2)}` : row.label}</span></div>)}</div><p className="mt-3 text-xs text-[#5E625A]"><span className="mr-4 text-[#598326]">■ Thu</span><span className="text-[#3A5B61]">■ Chi</span></p></section>
+        <section aria-label="Biểu đồ thu chi" className="rounded-xl border border-[#DADDD3] bg-white p-5"><h3 className="font-bold">Thu và chi theo kỳ ({mode === 'months' ? '12 Tháng' : mode === 'quarters' ? '4 Quý' : 'Các năm gần nhất'})</h3><div className="mt-5 flex h-48 min-w-0 items-end gap-2 overflow-x-auto border-b border-[#DADDD3] pb-1">{periods.map((row) => <div key={row.label} className="flex h-full min-w-[58px] flex-1 flex-col justify-end"><div className="flex h-[160px] items-end justify-center gap-1"><div title={`${row.label} thu ${money(row.income)}`} className="w-4 rounded-t bg-[#8BBE43]" style={{ height: `${Math.max(2, Number(row.income) / maxChart * 150)}px` }} /><div title={`${row.label} chi ${money(row.expense)}`} className="w-4 rounded-t bg-[#3A5B61]" style={{ height: `${Math.max(2, Number(row.expense) / maxChart * 150)}px` }} /></div><span className="mt-1 text-center text-xs">{mode === 'months' ? `T${row.label.slice(0, 2)}` : row.label}</span></div>)}</div><p className="mt-3 text-xs text-[#5E625A]"><span className="mr-4 text-[#598326]">■ Tổng Thu (Hóa đơn bán hàng)</span><span className="text-[#3A5B61]">■ Tổng Chi (Phiếu nhập hàng)</span></p></section>
         <p className="text-xs text-[#697165]">Lợi nhuận ở đây là thu trừ tiền nhập hàng, chưa tính lương, mặt bằng và các chi phí khác.</p>
       </section>}
 
-      {tab === 'people' && matrix && <section role="tabpanel" id="panel-people" aria-labelledby="tab-people" className="space-y-5">
-        <div className="grid gap-3 sm:grid-cols-2"><SummaryCard label="Tổng tiền hóa đơn" value={money(matrix.grandTotal)} /><SummaryCard label={peopleType === 'employees' ? 'Nhân viên có doanh thu' : 'Khách hàng có hóa đơn'} value={String(matrix.rows.length)} /></div>
-        <MatrixTable matrix={matrix} firstLabel={peopleType === 'employees' ? 'Nhân viên' : 'Khách hàng'} onCellDoubleClick={(row, column) => openDrill({ label: `${row.name} · ${matrix.columns[column]}`, from: `${matrix.columns[column]}-01-01`, to: `${matrix.columns[column]}-12-31`, kind: 'SALE', [peopleType === 'employees' ? 'employeeId' : 'customerId']: row.id ?? -1 })} />
+      {tab === 'people' && peopleMatrix && <section role="tabpanel" id="panel-people" aria-labelledby="tab-people" className="space-y-5">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <SummaryCard
+            label={peopleType === 'employees' ? 'Tổng tiền bán hàng của Nhân viên' : 'Tổng tiền mua hàng của Khách hàng'}
+            value={money(peopleMatrix.grandTotal)}
+          />
+          <SummaryCard
+            label={peopleType === 'employees' ? 'Nhân viên có doanh thu' : 'Khách hàng có hóa đơn'}
+            value={String(peopleMatrix.rows.length)}
+          />
+        </div>
+        <MatrixTable
+          matrix={peopleMatrix}
+          firstLabel={peopleType === 'employees' ? 'Mã & Tên Nhân viên' : 'Khách hàng'}
+          filter={peopleSearch}
+          onCellDoubleClick={(row, column) => {
+            const rangeDates = peopleCellDates(column, peopleMatrix.columns[column]);
+            openDrill({
+              label: `${row.name} · ${peopleMatrix.columns[column]}`,
+              ...rangeDates,
+              kind: 'SALE',
+              [peopleType === 'employees' ? 'employeeId' : 'customerId']: row.id ?? -1,
+            });
+          }}
+        />
+        <section className="rounded-xl border border-[#DADDD3] bg-white p-5">
+          <h3 className="font-bold">
+            Biểu đồ {peopleType === 'employees' ? 'tổng tiền bán hàng theo Nhân viên' : 'tổng tiền mua hàng theo Khách hàng'} (
+            {peoplePeriod === 'months' ? `12 Tháng năm ${applied.year}` : peoplePeriod === 'quarters' ? `4 Quý năm ${applied.year}` : `${applied.fromYear}–${applied.toYear}`})
+          </h3>
+          <div className="mt-4 space-y-2.5">
+            {peopleMatrix.rows.slice(0, 10).map((row) => (
+              <div key={row.id ?? row.name} className="text-sm">
+                <div className="mb-1 flex justify-between gap-4">
+                  <span className="font-medium">{row.name}</span>
+                  <strong className="font-mono text-xs">{money(row.total)}</strong>
+                </div>
+                <div className="h-2.5 rounded-full bg-[#EEF1E8]">
+                  <div
+                    className="h-2.5 rounded-full bg-[#8BBE43]"
+                    style={{ width: `${Math.max(2, (Number(row.total) / Math.max(1, Number(peopleMatrix.rows[0]?.total))) * 100)}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+            {peopleMatrix.rows.length === 0 && <p className="text-sm text-[#697165]">Không có dữ liệu trong kỳ đã chọn.</p>}
+          </div>
+        </section>
       </section>}
 
-      {tab === 'products' && overview && <section role="tabpanel" id="panel-products" aria-labelledby="tab-products" className="space-y-5">
-        <div className="grid gap-3 sm:grid-cols-2"><SummaryCard label="Doanh thu sản phẩm" value={money(overview.products.grandTotal)} /><SummaryCard label="Sản phẩm có giao dịch" value={String(overview.products.rows.length)} /></div>
-        <MatrixTable matrix={overview.products} firstLabel="Sản phẩm" filter={productSearch} onCellDoubleClick={(row, column) => { const startMonth = column * 3 + 1; const endMonth = startMonth + 2; openDrill({ label: `${row.name} · Q${column + 1}`, from: `${applied.year}-${String(startMonth).padStart(2, '0')}-01`, to: `${applied.year}-${String(endMonth).padStart(2, '0')}-${dayEnd(applied.year, endMonth)}`, kind: 'SALE', productId: row.id ?? undefined }); }} />
-        <section className="rounded-xl border border-[#DADDD3] bg-white p-5"><h3 className="font-bold">Top 5 sản phẩm theo doanh thu</h3><div className="mt-4 space-y-3">{overview.products.rows.slice(0, 5).map((row) => <div key={row.id} className="text-sm"><div className="mb-1 flex justify-between gap-4"><span>{row.name}</span><strong className="font-mono text-xs">{money(row.total)}</strong></div><div className="h-2 rounded-full bg-[#EEF1E8]"><div className="h-2 rounded-full bg-[#8BBE43]" style={{ width: `${Math.max(0, Number(row.total) / Math.max(1, Number(overview.products.rows[0]?.total)) * 100)}%` }} /></div></div>)}{overview.products.rows.length === 0 && <p className="text-sm text-[#697165]">Không có dữ liệu trong khoảng đã chọn.</p>}</div></section>
+      {tab === 'products' && overview && activeProductsMatrix && <section role="tabpanel" id="panel-products" aria-labelledby="tab-products" className="space-y-5">
+        <div className="grid gap-3 sm:grid-cols-3">
+          <SummaryCard label={`Doanh thu ${top10Only ? 'Top 10 SP' : 'tất cả SP'} (${applied.year})`} value={money(activeProductsMatrix.grandTotal)} />
+          <SummaryCard label="Số sản phẩm hiển thị" value={`${activeProductsMatrix.rows.length} / ${overview.products.rows.length} SP`} />
+          <SummaryCard label="Doanh thu toàn bộ sản phẩm" value={money(overview.products.grandTotal)} />
+        </div>
+
+        <MatrixTable
+          matrix={activeProductsMatrix}
+          firstLabel={top10Only ? 'Top 10 Sản phẩm (4 Quý)' : 'Sản phẩm'}
+          filter={productSearch}
+          onCellDoubleClick={(row, column) => {
+            const startMonth = column * 3 + 1;
+            const endMonth = startMonth + 2;
+            openDrill({
+              label: `${row.name} · Q${column + 1}/${applied.year}`,
+              from: `${applied.year}-${String(startMonth).padStart(2, '0')}-01`,
+              to: `${applied.year}-${String(endMonth).padStart(2, '0')}-${dayEnd(applied.year, endMonth)}`,
+              kind: 'SALE',
+              productId: row.id ?? undefined,
+            });
+          }}
+        />
+
+        {/* BIỂU ĐỒ TOP 10 SẢN PHẨM THEO 4 QUÝ CỦA NĂM HIỆN HÀNH */}
+        <section
+          data-testid="top10-products-quarterly-chart"
+          aria-label="Biểu đồ Top 10 sản phẩm theo 4 quý"
+          className="rounded-xl border border-[#DADDD3] bg-white p-5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="font-bold text-base">
+                Biểu đồ Top 10 sản phẩm bán chạy theo 4 Quý (Q1, Q2, Q3, Q4) — Năm {applied.year}
+              </h3>
+              <p className="text-xs text-[#5E625A] mt-0.5">
+                So sánh trực quan doanh thu từng quý (Q1–Q4) của 10 mặt hàng chủ lực trong năm hiện hành
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
+              {['Q1', 'Q2', 'Q3', 'Q4'].map((qLabel, qi) => (
+                <span key={qLabel} className="inline-flex items-center gap-1.5">
+                  <span className="inline-block h-3 w-3 rounded-xs" style={{ backgroundColor: QUARTER_COLORS[qi] }} />
+                  {qLabel}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          {top10ProductsRows.length === 0 ? (
+            <p className="mt-4 text-sm text-[#697165]">Không có dữ liệu sản phẩm trong năm {applied.year}.</p>
+          ) : (
+            <>
+              {/* Biểu đồ cột nhóm 4 Quý cho Top 10 SP */}
+              <div className="mt-5 flex h-56 items-end gap-3 overflow-x-auto border-b border-[#DADDD3] pb-2 pt-4">
+                {top10ProductsRows.map((row, idx) => (
+                  <div key={row.id ?? row.name} className="flex h-full min-w-[92px] flex-1 flex-col justify-end">
+                    <div className="flex h-[165px] items-end justify-center gap-1">
+                      {[0, 1, 2, 3].map((qi) => {
+                        const val = Number(row.values[qi] ?? 0);
+                        const h = val > 0 ? Math.max(6, Math.round((val / maxQuarterProductVal) * 155)) : 2;
+                        return (
+                          <div
+                            key={qi}
+                            title={`#${idx + 1} ${row.name} — Q${qi + 1}/${applied.year}: ${money(val)}`}
+                            className="w-3.5 rounded-t transition-all hover:opacity-85"
+                            style={{ height: `${h}px`, backgroundColor: QUARTER_COLORS[qi] }}
+                          />
+                        );
+                      })}
+                    </div>
+                    <p className="mt-1.5 truncate text-center text-[11px] font-bold text-[#171B16]" title={row.name}>
+                      #{idx + 1} {row.name}
+                    </p>
+                    <p className="text-center font-mono text-[10px] text-[#526B00]">{money(row.total)}</p>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </section>
       </section>}
 
       {tab === 'extended' && <section role="tabpanel" id="panel-extended" aria-labelledby="tab-extended" className="space-y-6">
@@ -479,7 +700,7 @@ function ReportsContent() {
     </div>
     {drill && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"><section role="dialog" aria-modal="true" aria-label="Hóa đơn tạo nên số liệu" className="max-h-[80vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-5 shadow-xl">
       <div className="flex items-start justify-between gap-4"><div><h2 className="text-lg font-bold">Hóa đơn tạo nên số liệu</h2><p className="mt-1 text-sm text-[#5E625A]">{drill.label} · {drill.from} đến {drill.to}</p></div><button type="button" onClick={() => setDrill(null)} className="rounded-lg border border-[#D2D7CA] px-3 py-2 text-sm">Đóng</button></div>
-      {drillError ? <p role="alert" className="mt-4 text-sm text-red-700">Không tải được chứng từ tạo nên số liệu.</p> : !drillRows ? <p className="mt-4 text-sm">Đang tải chứng từ...</p> : drillRows.content.length === 0 ? <p className="mt-4 text-sm text-[#697165]">Không có dữ liệu trong khoảng đã chọn.</p> : <div className="mt-4 divide-y divide-[#E7EAE2]">{drillRows.content.map((row) => <div key={`${row.type}-${row.id}`} className="flex justify-between gap-4 py-3 text-sm"><div><strong>{row.reference}</strong><p className="mt-1 text-xs text-[#697165]">{row.partyName} · {dateOnly(row.at)}</p></div><strong className="whitespace-nowrap font-mono text-xs">{money(row.amount)}</strong></div>)}</div>}
+      {drillError ? <p role="alert" className="mt-4 text-sm text-red-700">Không tải được chứng từ tạo nên số liệu.</p> : !drillRows ? <p className="mt-4 text-sm">Đang tải chứng từ...</p> : drillRows.content.length === 0 ? <p className="mt-4 text-sm text-[#697165]">Không có dữ liệu trong khoảng đã chọn.</p> : <div className="mt-4 divide-y divide-[#E7EAE2]">{drillRows.content.map((row) => <div key={`${row.type}-${row.id}`} className="flex justify-between gap-4 py-3 text-sm"><div><strong>{row.reference}</strong><p className="mt-1 text-xs text-[#697165]">{row.partyName} · {row.employeeName} · {dateOnly(row.at)}</p></div><strong className="whitespace-nowrap font-mono text-xs">{money(row.amount)}</strong></div>)}</div>}
       <div className="mt-4 flex justify-between border-t border-[#E7EAE2] pt-3 text-sm"><button type="button" disabled={drillPage === 0} onClick={() => setDrillPage((value) => value - 1)} className="disabled:opacity-40">Trước</button><span>{drillRows?.totalElements ?? 0} chứng từ · Trang {drillPage + 1}</span><button type="button" disabled={(drillPage + 1) * 20 >= (drillRows?.totalElements ?? 0)} onClick={() => setDrillPage((value) => value + 1)} className="disabled:opacity-40">Sau</button></div>
     </section></div>}
   </main>;

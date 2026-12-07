@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import api from '@/lib/api';
 import RoleGuard from '@/components/RoleGuard';
 import {
@@ -82,11 +82,47 @@ export default function StaffPage() {
   const [form, setForm] = useState<TrainerForm>(emptyForm);
   const [saving, setSaving] = useState(false);
 
-  // Modal Cấp / Sửa Mã nhân viên
+  // Modal Cấp / Sửa Mã nhân viên & Tìm kiếm Mã NV (hỗ trợ Tìm kiếm nhanh + nâng cao OR / AND)
   const [empModalOpen, setEmpModalOpen] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState<StudioEmployeeDto | null>(null);
   const [empForm, setEmpForm] = useState<EmployeeForm>(emptyEmployeeForm);
   const [savingEmp, setSavingEmp] = useState(false);
+  const [empSearch, setEmpSearch] = useState('');
+  const [empAdvOpen, setEmpAdvOpen] = useState(false);
+  const [empMatchMode, setEmpMatchMode] = useState<'OR' | 'AND'>('OR');
+  const [empCodeFilter, setEmpCodeFilter] = useState('');
+  const [empNameFilter, setEmpNameFilter] = useState('');
+  const [empPosFilter, setEmpPosFilter] = useState('');
+
+  const normText = (s?: string | null) =>
+    (s || '')
+      .replace(/đ/g, 'd')
+      .replace(/Đ/g, 'D')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim();
+
+  const filteredEmployees = useMemo(() => {
+    const q = normText(empSearch);
+    const cf = normText(empCodeFilter);
+    const nf = normText(empNameFilter);
+    const pf = normText(empPosFilter);
+    const hasAdv = Boolean(cf || nf || pf);
+
+    return employees.filter((emp) => {
+      if (q) {
+        const hay = `${normText(emp.employeeCode)} ${normText(emp.fullName)} ${normText(emp.position)} ${normText(emp.phone)}`;
+        if (!hay.includes(q)) return false;
+      }
+      if (!hasAdv) return true;
+      const checks: boolean[] = [];
+      if (cf) checks.push(normText(emp.employeeCode).includes(cf));
+      if (nf) checks.push(normText(emp.fullName).includes(nf));
+      if (pf) checks.push(normText(emp.position).includes(pf));
+      return empMatchMode === 'OR' ? checks.some(Boolean) : checks.every(Boolean);
+    });
+  }, [employees, empSearch, empCodeFilter, empNameFilter, empPosFilter, empMatchMode]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -283,8 +319,88 @@ export default function StaffPage() {
                   </button>
                 </div>
 
-                {employees.length === 0 ? (
-                  <p className="mt-3 text-sm text-[#5E625A]">Chưa có nhân viên nào được cấp mã.</p>
+                <div className="mt-4 flex flex-wrap items-center gap-2">
+                  <input
+                    type="search"
+                    data-testid="employee-search-input"
+                    aria-label="Tìm kiếm mã nhân viên hoặc tên nhân viên"
+                    value={empSearch}
+                    onChange={(e) => setEmpSearch(e.target.value)}
+                    placeholder="Tìm nhanh theo Mã NV (VD: NV-0101), Họ tên, Chức vụ, SĐT..."
+                    className="h-11 min-w-[240px] flex-1 rounded-lg border border-[#DADCD3] bg-white px-3 text-sm"
+                  />
+                  <button
+                    type="button"
+                    data-testid="toggle-emp-adv-search"
+                    onClick={() => setEmpAdvOpen((v) => !v)}
+                    className={`h-11 rounded-lg border px-3.5 text-xs font-bold ${
+                      empAdvOpen ? 'border-[#171A16] bg-[#171A16] text-[#D7FF3F]' : 'border-[#DADCD3] bg-white text-[#111310]'
+                    }`}
+                  >
+                    Tìm nâng cao (OR/AND)
+                  </button>
+                  {(empSearch || empCodeFilter || empNameFilter || empPosFilter) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEmpSearch('');
+                        setEmpCodeFilter('');
+                        setEmpNameFilter('');
+                        setEmpPosFilter('');
+                      }}
+                      className="h-11 rounded-lg border border-[#DADCD3] px-3 text-xs font-semibold text-[#5E625A]"
+                    >
+                      Xóa lọc
+                    </button>
+                  )}
+                </div>
+
+                {empAdvOpen && (
+                  <div className="mt-3 rounded-xl border border-[#DADCD3] bg-[#F9FAF6] p-3.5 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
+                      <span className="text-[#526B00]">Tìm kiếm nâng cao Nhân sự:</span>
+                      <div className="flex gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setEmpMatchMode('OR')}
+                          className={`rounded px-2.5 py-1 ${empMatchMode === 'OR' ? 'bg-[#171A16] text-[#D7FF3F]' : 'border border-[#DADCD3] bg-white'}`}
+                        >
+                          OR (Thỏa 1 điều kiện)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEmpMatchMode('AND')}
+                          className={`rounded px-2.5 py-1 ${empMatchMode === 'AND' ? 'bg-[#171A16] text-[#D7FF3F]' : 'border border-[#DADCD3] bg-white'}`}
+                        >
+                          AND (Thỏa tất cả)
+                        </button>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      <input
+                        value={empCodeFilter}
+                        onChange={(e) => setEmpCodeFilter(e.target.value)}
+                        placeholder="Mã nhân viên (VD: NV-0101)"
+                        className="h-10 rounded-lg border border-[#DADCD3] bg-white px-3 text-xs"
+                      />
+                      <input
+                        value={empNameFilter}
+                        onChange={(e) => setEmpNameFilter(e.target.value)}
+                        placeholder="Họ tên nhân viên (VD: Nam)"
+                        className="h-10 rounded-lg border border-[#DADCD3] bg-white px-3 text-xs"
+                      />
+                      <input
+                        value={empPosFilter}
+                        onChange={(e) => setEmpPosFilter(e.target.value)}
+                        placeholder="Chức vụ / Ca trực (VD: Thu ngân)"
+                        className="h-10 rounded-lg border border-[#DADCD3] bg-white px-3 text-xs"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {filteredEmployees.length === 0 ? (
+                  <p className="mt-3 text-sm text-[#5E625A]">Không tìm thấy nhân viên nào khớp điều kiện.</p>
                 ) : (
                   <div className="mt-4 overflow-x-auto">
                     <table className="w-full min-w-[680px] text-sm">
@@ -299,7 +415,7 @@ export default function StaffPage() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[#EDEEE8]">
-                        {employees.map((emp) => (
+                        {filteredEmployees.map((emp) => (
                           <tr key={emp.id} data-testid={`employee-row-${emp.employeeCode}`}>
                             <td className="py-3 pr-3">
                               <span className="inline-block rounded bg-[#171A16] px-2.5 py-1 font-mono text-xs font-extrabold text-[#D7FF3F]">

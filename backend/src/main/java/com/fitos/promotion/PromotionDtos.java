@@ -127,4 +127,17 @@ public final class PromotionDtos {
             List<DiscountLine> breakdown,
             List<AvailableVoucher> availableVouchers
     ) {}
+
+    public record PromotionAppliedOrder(
+            Long orderId,
+            String orderReference,
+            String customerName,
+            String customerPhone,
+            String employeeCode,
+            String employeeName,
+            BigDecimal subtotalAmount,
+            BigDecimal discountAmount,
+            BigDecimal totalAmount,
+            Instant paidAt
+    ) {}
 }

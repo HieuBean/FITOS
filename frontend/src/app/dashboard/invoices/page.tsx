@@ -67,11 +67,24 @@ function InvoiceExplorer() {
   const [orderType, setOrderType] = useState('');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [matchMode, setMatchMode] = useState<'AND' | 'OR'>('OR');
+  const [customerKeyword, setCustomerKeyword] = useState('');
+  const [employeeKeyword, setEmployeeKeyword] = useState('');
+  const [discountKeyword, setDiscountKeyword] = useState('');
+  const [minAmount, setMinAmount] = useState('');
+  const [maxAmount, setMaxAmount] = useState('');
   const [appliedFilters, setAppliedFilters] = useState({
     keyword: '',
     orderType: '',
     from: '',
     to: '',
+    matchMode: 'OR' as 'AND' | 'OR',
+    customerKeyword: '',
+    employeeKeyword: '',
+    discountKeyword: '',
+    minAmount: '',
+    maxAmount: '',
   });
 
   const [loading, setLoading] = useState(true);
@@ -95,6 +108,12 @@ function InvoiceExplorer() {
         orderType: appliedFilters.orderType || undefined,
         from: appliedFilters.from || undefined,
         to: appliedFilters.to || undefined,
+        matchMode: appliedFilters.matchMode,
+        customerKeyword: appliedFilters.customerKeyword || undefined,
+        employeeKeyword: appliedFilters.employeeKeyword || undefined,
+        discountKeyword: appliedFilters.discountKeyword || undefined,
+        minAmount: appliedFilters.minAmount ? Number(appliedFilters.minAmount) : undefined,
+        maxAmount: appliedFilters.maxAmount ? Number(appliedFilters.maxAmount) : undefined,
       });
       setRows(response.data.content ?? []);
       setTotal(response.data.totalElements ?? 0);
@@ -151,6 +170,12 @@ function InvoiceExplorer() {
       orderType,
       from: fromDate,
       to: toDate,
+      matchMode,
+      customerKeyword: customerKeyword.trim(),
+      employeeKeyword: employeeKeyword.trim(),
+      discountKeyword: discountKeyword.trim(),
+      minAmount: minAmount.trim(),
+      maxAmount: maxAmount.trim(),
     });
   };
 
@@ -159,8 +184,40 @@ function InvoiceExplorer() {
     setOrderType('');
     setFromDate('');
     setToDate('');
+    setCustomerKeyword('');
+    setEmployeeKeyword('');
+    setDiscountKeyword('');
+    setMinAmount('');
+    setMaxAmount('');
+    setMatchMode('OR');
     setPage(0);
-    setAppliedFilters({ keyword: '', orderType: '', from: '', to: '' });
+    setAppliedFilters({
+      keyword: '',
+      orderType: '',
+      from: '',
+      to: '',
+      matchMode: 'OR',
+      customerKeyword: '',
+      employeeKeyword: '',
+      discountKeyword: '',
+      minAmount: '',
+      maxAmount: '',
+    });
+  };
+
+  const downloadInvoicePdf = async () => {
+    if (!detail) return;
+    try {
+      const res = await api.get(`/invoices/${detail.invoice.id}/export.pdf`, { responseType: 'blob' });
+      const url = URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `fitos-hoa-don-${detail.invoice.reference}.pdf`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      setError('Không xuất được tệp PDF hóa đơn');
+    }
   };
 
   const saveInvoiceNote = async () => {
@@ -248,12 +305,121 @@ function InvoiceExplorer() {
           </button>
           <button
             type="button"
+            data-testid="toggle-invoice-adv-search"
+            onClick={() => setShowAdvanced((v) => !v)}
+            className={`h-11 rounded-xl border px-4 text-sm font-bold transition-colors ${
+              showAdvanced
+                ? 'border-[#171A16] bg-[#171A16] text-[#D7FF3F]'
+                : 'border-[#DADCD3] bg-white text-[#111310] hover:bg-[#F5F5F0]'
+            }`}
+          >
+            Tìm kiếm nâng cao (AND/OR)
+          </button>
+          <button
+            type="button"
             onClick={resetSearch}
             className="h-11 rounded-xl border border-[#DADCD3] bg-white px-4 text-sm font-semibold text-[#111310] hover:bg-[#F5F5F0]"
           >
             Xóa tìm kiếm
           </button>
         </div>
+
+        {showAdvanced && (
+          <div
+            data-testid="invoice-advanced-search-panel"
+            className="mt-3 rounded-2xl border border-[#DADCD3] bg-[#F9FAF6] p-4 space-y-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-extrabold uppercase tracking-wide text-[#526B00]">
+                Bộ lọc tìm kiếm nâng cao đa tiêu chí (hỗ trợ phép kết hợp OR / AND)
+              </p>
+              <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
+                <span className="text-[#5E625A]">Chế độ kết hợp:</span>
+                <button
+                  type="button"
+                  data-testid="invoice-mode-or"
+                  onClick={() => setMatchMode('OR')}
+                  className={`rounded-lg px-3 py-1.5 ${
+                    matchMode === 'OR'
+                      ? 'bg-[#171A16] text-[#D7FF3F]'
+                      : 'border border-[#DADCD3] bg-white text-[#111310]'
+                  }`}
+                >
+                  OR (Thỏa 1 trong các điều kiện)
+                </button>
+                <button
+                  type="button"
+                  data-testid="invoice-mode-and"
+                  onClick={() => setMatchMode('AND')}
+                  className={`rounded-lg px-3 py-1.5 ${
+                    matchMode === 'AND'
+                      ? 'bg-[#171A16] text-[#D7FF3F]'
+                      : 'border border-[#DADCD3] bg-white text-[#111310]'
+                  }`}
+                >
+                  AND (Thỏa tất cả điều kiện)
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+              <label className="text-xs font-semibold text-[#111310]">
+                Khách hàng (Tên / SĐT)
+                <input
+                  data-testid="adv-customer-input"
+                  value={customerKeyword}
+                  onChange={(e) => setCustomerKeyword(e.target.value)}
+                  placeholder="VD: Linh, 0000000111"
+                  className="mt-1 h-10 w-full rounded-lg border border-[#DADCD3] bg-white px-3 text-sm font-normal"
+                />
+              </label>
+              <label className="text-xs font-semibold text-[#111310]">
+                Nhân viên (Mã NV / Tên NV)
+                <input
+                  data-testid="adv-employee-input"
+                  value={employeeKeyword}
+                  onChange={(e) => setEmployeeKeyword(e.target.value)}
+                  placeholder="VD: NV-0101, Minh Anh"
+                  className="mt-1 h-10 w-full rounded-lg border border-[#DADCD3] bg-white px-3 text-sm font-normal"
+                />
+              </label>
+              <label className="text-xs font-semibold text-[#111310]">
+                Mã Khuyến mãi
+                <input
+                  data-testid="adv-discount-input"
+                  value={discountKeyword}
+                  onChange={(e) => setDiscountKeyword(e.target.value)}
+                  placeholder="VD: FITOS10, MUA1TR"
+                  className="mt-1 h-10 w-full rounded-lg border border-[#DADCD3] bg-white px-3 text-sm font-normal"
+                />
+              </label>
+              <label className="text-xs font-semibold text-[#111310]">
+                Tổng tiền từ (VND)
+                <input
+                  type="number"
+                  min={0}
+                  data-testid="adv-min-amount"
+                  value={minAmount}
+                  onChange={(e) => setMinAmount(e.target.value)}
+                  placeholder="VD: 500000"
+                  className="mt-1 h-10 w-full rounded-lg border border-[#DADCD3] bg-white px-3 text-sm font-normal"
+                />
+              </label>
+              <label className="text-xs font-semibold text-[#111310]">
+                Tổng tiền đến (VND)
+                <input
+                  type="number"
+                  min={0}
+                  data-testid="adv-max-amount"
+                  value={maxAmount}
+                  onChange={(e) => setMaxAmount(e.target.value)}
+                  placeholder="VD: 5000000"
+                  className="mt-1 h-10 w-full rounded-lg border border-[#DADCD3] bg-white px-3 text-sm font-normal"
+                />
+              </label>
+            </div>
+          </div>
+        )}
       </header>
 
       <main className="grid gap-5 p-4 lg:grid-cols-[minmax(320px,1fr)_minmax(380px,1.35fr)] sm:p-6">
@@ -361,6 +527,14 @@ function InvoiceExplorer() {
                   className="h-9 rounded-lg border border-[#DADCD3] px-3 text-xs font-semibold text-[#111310] hover:bg-[#F5F5F0]"
                 >
                   {editingNote ? 'Đóng sửa' : 'Sửa ghi chú'}
+                </button>
+                <button
+                  type="button"
+                  data-testid="export-invoice-pdf-btn"
+                  onClick={downloadInvoicePdf}
+                  className="h-9 rounded-lg border border-[#171A16] bg-white px-3 text-xs font-bold text-[#111310] hover:bg-[#F5F5F0]"
+                >
+                  Xuất PDF
                 </button>
                 <button
                   type="button"

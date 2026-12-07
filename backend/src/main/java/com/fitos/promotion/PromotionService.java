@@ -149,6 +149,47 @@ public class PromotionService {
         return rows.get(0);
     }
 
+    @Transactional(readOnly = true)
+    public List<PromotionAppliedOrder> listAppliedOrders(Long id) {
+        Long studioId = StudioContext.currentStudioId();
+        PromotionResponse promo = get(id);
+        return jdbc.query("""
+                SELECT o.id, o.order_reference,
+                       COALESCE(c.full_name, 'Khách lẻ') AS customer_name,
+                       c.phone AS customer_phone,
+                       COALESCE(o.confirmed_by_code, se.employee_code, u.employee_code) AS employee_code,
+                       COALESCE(o.confirmed_by_name, se.full_name, u.full_name, 'Chưa xác định') AS employee_name,
+                       o.subtotal_amount, o.discount_amount, o.total_amount,
+                       COALESCE(o.paid_at, o.created_at) AS paid_at
+                FROM orders o
+                LEFT JOIN customers c ON c.id = o.customer_id AND c.studio_id = o.studio_id
+                LEFT JOIN studio_employees se ON se.id = o.confirmed_employee_id AND se.studio_id = o.studio_id
+                LEFT JOIN users u ON u.id = COALESCE(o.confirmed_by, o.created_by) AND u.studio_id = o.studio_id
+                WHERE o.studio_id = ?
+                  AND o.status = 'PAID'
+                  AND o.order_type <> 'RETAIL_RETURN'
+                  AND (o.promotion_id = ?
+                       OR UPPER(COALESCE(o.discount_code, '')) = UPPER(?)
+                       OR (o.discount_amount > 0 AND ? = TRUE AND POSITION(UPPER(?) IN UPPER(COALESCE(o.discount_reason, ''))) > 0))
+                ORDER BY COALESCE(o.paid_at, o.created_at) DESC, o.id DESC
+                LIMIT 50
+                """,
+                (rs, row) -> new PromotionAppliedOrder(
+                        rs.getLong("id"),
+                        rs.getString("order_reference"),
+                        rs.getString("customer_name"),
+                        rs.getString("customer_phone"),
+                        rs.getString("employee_code"),
+                        rs.getString("employee_name"),
+                        rs.getBigDecimal("subtotal_amount"),
+                        rs.getBigDecimal("discount_amount"),
+                        rs.getBigDecimal("total_amount"),
+                        rs.getTimestamp("paid_at").toInstant()
+                ),
+                studioId, promo.id(), promo.code(), promo.autoApply(), promo.code()
+        );
+    }
+
     @Transactional
     public PromotionResponse create(SavePromotionRequest req) {
         Long studioId = StudioContext.currentStudioId();

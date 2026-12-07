@@ -39,8 +39,11 @@ public class AnalyticsExportService {
             periods(book.createSheet("Theo thang"), report.months());
             periods(book.createSheet("Theo quy"), report.quarters());
             periods(book.createSheet("Theo nam"), report.years());
+            matrix(book.createSheet("NV theo thang"), report.employeesByMonth());
+            matrix(book.createSheet("NV theo quy"), report.employeesByQuarter());
             matrix(book.createSheet("Theo nhan vien"), report.employees());
             matrix(book.createSheet("Theo khach hang"), report.customers());
+            matrix(book.createSheet("Top 10 SP 4 quy"), report.top10Products());
             matrix(book.createSheet("Theo san pham"), report.products());
             book.write(out);
             return out.toByteArray();
@@ -64,9 +67,10 @@ public class AnalyticsExportService {
             pdfPeriods(writer, "THEO THÁNG", report.months());
             pdfPeriods(writer, "THEO QUÝ", report.quarters());
             pdfPeriods(writer, "THEO NĂM", report.years());
-            pdfMatrix(writer, "DOANH THU THEO NHÂN VIÊN", report.employees());
+            pdfMatrix(writer, "DOANH THU NHÂN VIÊN THEO QUÝ (" + report.year() + ")", report.employeesByQuarter());
+            pdfMatrix(writer, "DOANH THU THEO NHÂN VIÊN (THEO NĂM)", report.employees());
             pdfMatrix(writer, "DOANH THU THEO KHÁCH HÀNG", report.customers());
-            pdfMatrix(writer, "DOANH THU THEO SẢN PHẨM", report.products());
+            pdfMatrix(writer, "TOP 10 SẢN PHẨM THEO 4 QUÝ (" + report.year() + ")", report.top10Products());
             writer.close();
             document.save(out);
             return out.toByteArray();

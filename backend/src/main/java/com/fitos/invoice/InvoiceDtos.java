@@ -10,8 +10,20 @@ import java.util.List;
 public final class InvoiceDtos {
     private InvoiceDtos() {}
 
-    public record SearchRequest(Integer page, Integer size, String keyword,
-                                String orderType, LocalDate from, LocalDate to) {}
+    public record SearchRequest(
+            Integer page,
+            Integer size,
+            String keyword,
+            String orderType,
+            LocalDate from,
+            LocalDate to,
+            String customerKeyword,
+            String employeeKeyword,
+            String discountKeyword,
+            BigDecimal minAmount,
+            BigDecimal maxAmount,
+            String matchMode
+    ) {}
 
     public record UpdateNoteRequest(@Size(max = 1000) String notes) {}
 

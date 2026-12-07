@@ -449,6 +449,24 @@ export async function toggleSupplier(id: number): Promise<SupplierDto> {
 // API — PROMOTIONS & PRICING PREVIEW
 // ==========================================
 
+export interface PromotionAppliedOrderDto {
+  orderId: number;
+  orderReference: string;
+  customerName: string;
+  customerPhone?: string | null;
+  employeeCode?: string | null;
+  employeeName: string;
+  subtotalAmount: number;
+  discountAmount: number;
+  totalAmount: number;
+  paidAt: string;
+}
+
+export async function listPromotionAppliedOrders(id: number): Promise<PromotionAppliedOrderDto[]> {
+  const res = await api.get(`/promotions/${id}/orders`);
+  return Array.isArray(res.data) ? res.data : [];
+}
+
 export async function listPromotions(includeInactive = false): Promise<PromotionDto[]> {
   const res = await api.get('/promotions', { params: { includeInactive } });
   return Array.isArray(res.data) ? res.data : [];

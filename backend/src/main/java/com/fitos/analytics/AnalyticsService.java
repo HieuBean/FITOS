@@ -39,12 +39,18 @@ public class AnalyticsService {
             WITH events AS (
                 SELECT o.id, o.id detail_id, CASE WHEN o.order_type='RETAIL' THEN 'POS' ELSE 'PACKAGE' END type,
                        o.order_reference reference, COALESCE(c.full_name,'Khách vãng lai') party_name,
-                       COALESCE(u.full_name,'Chưa xác định') employee_name,
+                       COALESCE(
+                           CASE WHEN o.confirmed_by_name IS NOT NULL THEN COALESCE('[' || o.confirmed_by_code || '] ', '') || o.confirmed_by_name END,
+                           CASE WHEN se.id IS NOT NULL THEN '[' || se.employee_code || '] ' || se.full_name END,
+                           u.full_name,
+                           'Chưa xác định'
+                       ) employee_name,
                        COALESCE(o.paid_at,o.created_at) event_at, o.total_amount amount,
-                       o.created_by employee_id, o.customer_id customer_id
+                       COALESCE(se.id, o.confirmed_employee_id, o.created_by) employee_id, o.customer_id customer_id
                 FROM orders o
                 LEFT JOIN customers c ON c.id=o.customer_id AND c.studio_id=o.studio_id
-                LEFT JOIN users u ON u.id=o.created_by AND u.studio_id=o.studio_id
+                LEFT JOIN studio_employees se ON (se.id=o.confirmed_employee_id OR (o.confirmed_employee_id IS NULL AND se.user_id=COALESCE(o.confirmed_by, o.created_by))) AND se.studio_id=o.studio_id
+                LEFT JOIN users u ON u.id=COALESCE(o.confirmed_by, o.created_by) AND u.studio_id=o.studio_id
                 WHERE o.studio_id=? AND o.status='PAID'
                   AND o.order_type IN ('RETAIL','PLAN_SALE')
                   AND COALESCE(o.paid_at,o.created_at)>=?
@@ -52,12 +58,19 @@ public class AnalyticsService {
                 UNION ALL
                 SELECT r.id, r.parent_order_id, 'POS_RETURN', r.order_reference,
                        COALESCE(c.full_name,'Khách vãng lai'),
-                       COALESCE(u.full_name,'Chưa xác định'), r.created_at, -r.total_amount,
-                       original.created_by, original.customer_id
+                       COALESCE(
+                           CASE WHEN original.confirmed_by_name IS NOT NULL THEN COALESCE('[' || original.confirmed_by_code || '] ', '') || original.confirmed_by_name END,
+                           CASE WHEN se.id IS NOT NULL THEN '[' || se.employee_code || '] ' || se.full_name END,
+                           u.full_name,
+                           'Chưa xác định'
+                       ),
+                       r.created_at, -r.total_amount,
+                       COALESCE(se.id, original.confirmed_employee_id, original.created_by), original.customer_id
                 FROM orders r JOIN orders original
                   ON original.id=r.parent_order_id AND original.studio_id=r.studio_id
                 LEFT JOIN customers c ON c.id=original.customer_id AND c.studio_id=original.studio_id
-                LEFT JOIN users u ON u.id=original.created_by AND u.studio_id=original.studio_id
+                LEFT JOIN studio_employees se ON (se.id=original.confirmed_employee_id OR (original.confirmed_employee_id IS NULL AND se.user_id=COALESCE(original.confirmed_by, original.created_by))) AND se.studio_id=original.studio_id
+                LEFT JOIN users u ON u.id=COALESCE(original.confirmed_by, original.created_by) AND u.studio_id=original.studio_id
                 WHERE r.studio_id=? AND r.status='REFUNDED' AND r.order_type='RETAIL_RETURN'
                   AND r.created_at>=? AND r.created_at<?
                 UNION ALL
@@ -86,7 +99,7 @@ public class AnalyticsService {
                 ) events ORDER BY year
                 """, (rs, row) -> rs.getInt(1), studioId, studioId);
         int current = LocalDate.now(ZONE).getYear();
-        int first = found.isEmpty() ? current : Math.min(current, found.get(0));
+        int first = found.isEmpty() ? current - 2 : Math.min(current - 2, found.get(0));
         int last = found.isEmpty() ? current : Math.max(current, found.get(found.size() - 1));
         return new AvailableYears(java.util.stream.IntStream.rangeClosed(first, last).boxed().toList());
     }
@@ -195,20 +208,36 @@ public class AnalyticsService {
 
         List<Sale> sales = jdbc.query("""
                 SELECT event.id, event.event_at, event.amount, event.customer_id,
-                       c.full_name, event.employee_id, u.full_name
+                       c.full_name,
+                       COALESCE(se.id, event.confirmed_emp_id, event.user_id) AS resolved_emp_id,
+                       COALESCE(
+                           CASE WHEN event.emp_name IS NOT NULL THEN COALESCE('[' || event.emp_code || '] ', '') || event.emp_name END,
+                           CASE WHEN se.id IS NOT NULL THEN '[' || se.employee_code || '] ' || se.full_name END,
+                           CASE WHEN u.id IS NOT NULL THEN COALESCE('[' || u.employee_code || '] ', '') || u.full_name END,
+                           'Chưa xác định'
+                       ) AS resolved_emp_name
                 FROM (
                     SELECT o.id, o.studio_id, COALESCE(o.paid_at, o.created_at) event_at,
-                           o.total_amount amount, o.customer_id, o.created_by employee_id
+                           o.total_amount amount, o.customer_id,
+                           o.confirmed_employee_id confirmed_emp_id,
+                           o.confirmed_by_code emp_code,
+                           o.confirmed_by_name emp_name,
+                           COALESCE(o.confirmed_by, o.created_by) user_id
                     FROM orders o WHERE o.status='PAID' AND o.order_type <> 'RETAIL_RETURN'
                     UNION ALL
                     SELECT r.id, r.studio_id, r.created_at, -r.total_amount,
-                           original.customer_id, original.created_by
+                           original.customer_id,
+                           original.confirmed_employee_id,
+                           original.confirmed_by_code,
+                           original.confirmed_by_name,
+                           COALESCE(original.confirmed_by, original.created_by)
                     FROM orders r JOIN orders original
                       ON original.id=r.parent_order_id AND original.studio_id=r.studio_id
                     WHERE r.order_type='RETAIL_RETURN' AND r.status='REFUNDED'
                 ) event
                 LEFT JOIN customers c ON c.id=event.customer_id AND c.studio_id=event.studio_id
-                LEFT JOIN users u ON u.id=event.employee_id AND u.studio_id=event.studio_id
+                LEFT JOIN studio_employees se ON (se.id=event.confirmed_emp_id OR (event.confirmed_emp_id IS NULL AND se.user_id=event.user_id)) AND se.studio_id=event.studio_id
+                LEFT JOIN users u ON u.id=event.user_id AND u.studio_id=event.studio_id
                 WHERE event.studio_id=? AND event.event_at>=? AND event.event_at<?
                 """, (rs, row) -> new Sale(rs.getLong(1), rs.getTimestamp(2).toInstant(),
                 rs.getBigDecimal(3), (Long) rs.getObject(4), rs.getString(5),
@@ -241,10 +270,54 @@ public class AnalyticsService {
         }
         Matrix employees = yearMatrix(sales, startYear, endYear, true);
         Matrix customers = yearMatrix(sales, startYear, endYear, false);
+        Matrix employeesByMonth = monthMatrix(sales, year, true);
+        Matrix employeesByQuarter = quarterMatrix(sales, year, true);
+        Matrix customersByMonth = monthMatrix(sales, year, false);
+        Matrix customersByQuarter = quarterMatrix(sales, year, false);
         Matrix products = productMatrix(studioId, year, fromTs, toTs);
-        return new Overview(start, end, year, rangeIncome, rangeExpense,
+        Matrix top10Products = sliceTopMatrix(products, 10);
+
+        return new Overview(
+                start, end, year, rangeIncome, rangeExpense,
                 rangeIncome.subtract(rangeExpense), months, quarters, years,
-                employees, customers, products);
+                employees, customers, products,
+                employeesByMonth, employeesByQuarter,
+                customersByMonth, customersByQuarter,
+                top10Products
+        );
+    }
+
+    /**
+     * Hàm thống kê Top 10 sản phẩm bán chạy nhất theo 4 Quý (Q1..Q4) của năm hiện hành.
+     * (Hàm độc lập, gọn gàng, chuẩn SQL GROUP BY rất dễ trình bày & code lại khi vấn đáp Gói 70%).
+     */
+    @Transactional(readOnly = true)
+    public List<MatrixRow> top10ProductsByQuarterSql(int year) {
+        Long studioId = StudioContext.currentStudioId();
+        String sql = """
+                SELECT p.id, p.name,
+                       COALESCE(SUM(CASE WHEN EXTRACT(QUARTER FROM COALESCE(o.paid_at, o.created_at)) = 1 THEN oi.total_price ELSE 0 END), 0) AS q1,
+                       COALESCE(SUM(CASE WHEN EXTRACT(QUARTER FROM COALESCE(o.paid_at, o.created_at)) = 2 THEN oi.total_price ELSE 0 END), 0) AS q2,
+                       COALESCE(SUM(CASE WHEN EXTRACT(QUARTER FROM COALESCE(o.paid_at, o.created_at)) = 3 THEN oi.total_price ELSE 0 END), 0) AS q3,
+                       COALESCE(SUM(CASE WHEN EXTRACT(QUARTER FROM COALESCE(o.paid_at, o.created_at)) = 4 THEN oi.total_price ELSE 0 END), 0) AS q4,
+                       COALESCE(SUM(oi.total_price), 0) AS total_year
+                FROM orders o
+                JOIN order_items oi ON oi.order_id = o.id AND oi.studio_id = o.studio_id
+                JOIN products p ON p.id = oi.product_id AND p.studio_id = o.studio_id
+                WHERE o.studio_id = ?
+                  AND o.status = 'PAID'
+                  AND o.order_type <> 'RETAIL_RETURN'
+                  AND EXTRACT(YEAR FROM COALESCE(o.paid_at, o.created_at)) = ?
+                GROUP BY p.id, p.name
+                ORDER BY total_year DESC
+                LIMIT 10
+                """;
+        return jdbc.query(sql, (rs, row) -> new MatrixRow(
+                rs.getLong("id"),
+                rs.getString("name"),
+                List.of(rs.getBigDecimal("q1"), rs.getBigDecimal("q2"), rs.getBigDecimal("q3"), rs.getBigDecimal("q4")),
+                rs.getBigDecimal("total_year")
+        ), studioId, year);
     }
 
     @Transactional(readOnly = true)
@@ -389,6 +462,51 @@ public class AnalyticsService {
         }
         return matrix(java.util.stream.IntStream.rangeClosed(firstYear, lastYear)
                 .mapToObj(String::valueOf).toList(), rows.values());
+    }
+
+    private Matrix monthMatrix(List<Sale> sales, int year, boolean employee) {
+        Map<Long, AmountRow> rows = new LinkedHashMap<>();
+        for (Sale sale : sales) {
+            LocalDate d = date(sale.at());
+            if (d.getYear() != year) continue;
+            Long id = employee ? sale.employeeId() : sale.customerId();
+            String name = employee ? sale.employeeName() : sale.customerName();
+            long key = id == null ? -1L : id;
+            AmountRow row = rows.computeIfAbsent(key, ignored -> new AmountRow(id,
+                    name == null ? "Chưa xác định" : name, zeroArray(12)));
+            row.values()[d.getMonthValue() - 1] = row.values()[d.getMonthValue() - 1].add(sale.amount());
+        }
+        List<String> cols = java.util.stream.IntStream.rangeClosed(1, 12)
+                .mapToObj(m -> String.format("T%02d", m)).toList();
+        return matrix(cols, rows.values());
+    }
+
+    private Matrix quarterMatrix(List<Sale> sales, int year, boolean employee) {
+        Map<Long, AmountRow> rows = new LinkedHashMap<>();
+        for (Sale sale : sales) {
+            LocalDate d = date(sale.at());
+            if (d.getYear() != year) continue;
+            Long id = employee ? sale.employeeId() : sale.customerId();
+            String name = employee ? sale.employeeName() : sale.customerName();
+            long key = id == null ? -1L : id;
+            AmountRow row = rows.computeIfAbsent(key, ignored -> new AmountRow(id,
+                    name == null ? "Chưa xác định" : name, zeroArray(4)));
+            row.values()[quarter(d) - 1] = row.values()[quarter(d) - 1].add(sale.amount());
+        }
+        return matrix(List.of("Q1", "Q2", "Q3", "Q4"), rows.values());
+    }
+
+    private Matrix sliceTopMatrix(Matrix full, int limit) {
+        List<MatrixRow> topRows = full.rows().stream().limit(limit).toList();
+        BigDecimal[] colTotals = zeroArray(full.columns().size());
+        for (MatrixRow r : topRows) {
+            for (int i = 0; i < colTotals.length && i < r.values().size(); i++) {
+                colTotals[i] = colTotals[i].add(r.values().get(i));
+            }
+        }
+        List<BigDecimal> totals = List.of(colTotals);
+        BigDecimal grand = totals.stream().reduce(ZERO, BigDecimal::add);
+        return new Matrix(full.columns(), topRows, totals, grand);
     }
 
     private Matrix productMatrix(Long studioId, int year, Timestamp from, Timestamp to) {

@@ -54,32 +54,55 @@ test('Manager UI flow: Customers VIP, Product Images, Suppliers, Promotions, Inv
   await page.getByRole('tab', { name: 'Phiếu nhập' }).click();
   await expect(page.getByLabel(/Nhân viên nhập hàng chịu trách nhiệm/)).toBeVisible();
 
-  // 3) Trang Khuyến mãi & Mã giảm giá
+  // 3) Trang Khuyến mãi & Mã giảm giá (Đủ 3 loại KM + Main-Sub Form xem hóa đơn áp dụng KM)
   await page.goto(`${frontend}/dashboard/promotions`);
   await expect(page.getByRole('heading', { name: /Quản lý Khuyến mãi, Voucher & Quy định Mua nhiều/ })).toBeVisible();
-  await expect(page.getByText('MUA1TR')).toBeVisible();
-  await expect(page.getByText('Giá trước giảm (Tạm tính):')).toBeVisible();
-  await expect(page.getByText('Giá sau giảm:')).toBeVisible();
+  await expect(page.getByText('LOẠI 1 · GIẢM PHẦN TRĂM (%)')).toBeVisible();
+  await expect(page.getByText('LOẠI 2 · GIẢM TIỀN THEO ĐƠN / SỐ LƯỢNG')).toBeVisible();
+  await expect(page.getByText('LOẠI 3 · MUA NHIỀU LŨY TIẾN BẬC THANG')).toBeVisible();
+  await expect(page.getByText('MUA1TR').first()).toBeVisible();
+  await expect(page.getByTestId('promotion-subform-orders')).toBeVisible();
+  await expect(page.getByText('Giá trước giảm (Tạm tính):').first()).toBeVisible();
+  await expect(page.getByText('Giá sau giảm:').first()).toBeVisible();
 
-  // 4) Trang Hóa đơn
+  // 4) Trang Hóa đơn (Main-Sub HD-CTHD + Tìm kiếm nâng cao OR/AND + Xuất PDF in ấn)
   await page.goto(`${frontend}/dashboard/invoices`);
   await expect(page.getByText('Giá trước giảm (Tạm tính):')).toBeVisible();
   await expect(page.getByText('Giá sau giảm (Tổng hóa đơn):')).toBeVisible();
+  await expect(page.getByTestId('export-invoice-pdf-btn')).toBeVisible();
+  await page.getByTestId('toggle-invoice-adv-search').click();
+  await expect(page.getByTestId('invoice-advanced-search-panel')).toBeVisible();
+  await page.getByTestId('adv-employee-input').fill('NV-0101');
+  await page.getByTestId('adv-discount-input').fill('FITOS10');
+  await page.getByTestId('invoice-mode-or').click();
+  await page.getByRole('button', { name: 'Tìm', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Danh sách hóa đơn' }).getByRole('button').first()).toBeVisible();
 
-  // 5) Trang Báo cáo & Thống kê mở rộng
+  // 5) Trang Báo cáo & Thống kê (Top 10 SP theo 4 Quý + Biểu đồ, Doanh thu NV theo Tháng/Quý/Năm, 3 năm gần nhất)
   await page.goto(`${frontend}/dashboard/reports`);
+  await page.getByRole('tab', { name: 'Theo NV / KH' }).click();
+  await page.getByRole('radio', { name: 'Theo Quý' }).check();
+  await expect(page.getByRole('columnheader', { name: 'Q1' })).toBeVisible();
+  await page.getByRole('radio', { name: 'Theo Tháng' }).check();
+  await expect(page.getByRole('columnheader', { name: 'T01' })).toBeVisible();
+  await page.getByRole('tab', { name: 'Theo Sản phẩm' }).click();
+  await expect(page.getByTestId('top10-products-quarterly-chart')).toBeVisible();
   await page.getByRole('tab', { name: 'NCC · KM · KH VIP' }).click();
   await expect(page.getByText('Nhập hàng theo Nhà cung cấp')).toBeVisible();
   await expect(page.getByText('Nhân viên nhập hàng chịu trách nhiệm')).toBeVisible();
   await expect(page.getByText('Hiệu quả Mã giảm giá & Khuyến mãi')).toBeVisible();
   await expect(page.getByText('Bảng xếp hạng Khách hàng VIP & Tích lũy')).toBeVisible();
 
-  // 6) Trang Nhân sự (/dashboard/staff): Danh bạ Mã nhân viên riêng lưu trong Database & Cấp mã NV mới
+  // 6) Trang Nhân sự (/dashboard/staff): Tìm kiếm theo Mã NV ra đúng Nhân viên & Cấp mã NV mới
   await page.goto(`${frontend}/dashboard/staff`);
   const empSection = page.getByTestId('studio-employees-section');
   await expect(empSection).toBeVisible();
   await expect(empSection.getByTestId('employee-row-NV-0101')).toContainText('Nguyễn Thị Minh Anh');
   await expect(empSection.getByTestId('employee-row-NV-0102')).toContainText('Trần Hoàng Nam');
+  await page.getByTestId('employee-search-input').fill('NV-0101');
+  await expect(empSection.getByTestId('employee-row-NV-0101')).toBeVisible();
+  await expect(empSection.getByTestId('employee-row-NV-0102')).toHaveCount(0);
+  await page.getByTestId('employee-search-input').fill('');
   await page.getByTestId('open-create-employee-btn').click();
   const uniqueEmpName = `Đặng Quốc Huy ${Date.now().toString().slice(-4)}`;
   await page.getByTestId('employee-fullname-input').fill(uniqueEmpName);

@@ -20,10 +20,25 @@ public final class AnalyticsDtos {
     public record MatrixRow(Long id, String name, List<BigDecimal> values, BigDecimal total) {}
     public record Matrix(List<String> columns, List<MatrixRow> rows,
                          List<BigDecimal> totals, BigDecimal grandTotal) {}
-    public record Overview(LocalDate from, LocalDate to, int year,
-                           BigDecimal rangeIncome, BigDecimal rangeExpense, BigDecimal rangeBalance,
-                           List<Period> months, List<Period> quarters, List<Period> years,
-                           Matrix employees, Matrix customers, Matrix products) {}
+    public record Overview(
+            LocalDate from,
+            LocalDate to,
+            int year,
+            BigDecimal rangeIncome,
+            BigDecimal rangeExpense,
+            BigDecimal rangeBalance,
+            List<Period> months,
+            List<Period> quarters,
+            List<Period> years,
+            Matrix employees,
+            Matrix customers,
+            Matrix products,
+            Matrix employeesByMonth,
+            Matrix employeesByQuarter,
+            Matrix customersByMonth,
+            Matrix customersByQuarter,
+            Matrix top10Products
+    ) {}
 
     public record SupplierStat(Long supplierId, String supplierCode, String supplierName,
                                long receiptCount, BigDecimal totalAmount) {}

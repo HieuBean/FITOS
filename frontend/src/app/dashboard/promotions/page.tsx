@@ -6,8 +6,10 @@ import { formatCurrency } from '@/lib/contracts';
 import {
   type PricingPreviewDto,
   type PromoType,
+  type PromotionAppliedOrderDto,
   type PromotionDto,
   createPromotion,
+  listPromotionAppliedOrders,
   listPromotions,
   previewPricing,
   togglePromotion,
@@ -67,6 +69,9 @@ export default function PromotionsPage() {
 
 function PromotionsManager() {
   const [promotions, setPromotions] = useState<PromotionDto[]>([]);
+  const [selectedPromo, setSelectedPromo] = useState<PromotionDto | null>(null);
+  const [appliedOrders, setAppliedOrders] = useState<PromotionAppliedOrderDto[]>([]);
+  const [ordersLoading, setOrdersLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -88,6 +93,7 @@ function PromotionsManager() {
     try {
       const data = await listPromotions(true);
       setPromotions(data);
+      setSelectedPromo((prev) => data.find((item) => item.id === prev?.id) ?? data[0] ?? null);
     } catch (err: any) {
       setError(err?.response?.data?.message || 'Không tải được danh sách khuyến mãi');
     } finally {
@@ -98,6 +104,28 @@ function PromotionsManager() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (!selectedPromo) {
+      setAppliedOrders([]);
+      return;
+    }
+    let cancelled = false;
+    setOrdersLoading(true);
+    listPromotionAppliedOrders(selectedPromo.id)
+      .then((rows) => {
+        if (!cancelled) setAppliedOrders(rows);
+      })
+      .catch(() => {
+        if (!cancelled) setAppliedOrders([]);
+      })
+      .finally(() => {
+        if (!cancelled) setOrdersLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedPromo]);
 
   const runSimulation = useCallback(async () => {
     const sub = Number(simSubtotal) || 0;
@@ -249,6 +277,43 @@ function PromotionsManager() {
           </div>
         )}
 
+        {/* Tổng quan đủ 3 loại Khuyến mãi chuẩn nghiệp vụ */}
+        <section className="grid grid-cols-1 md:grid-cols-3 gap-4" aria-label="Ba loại khuyến mãi chuẩn">
+          <div className="rounded-2xl border border-[#DADCD3] bg-white p-4">
+            <span className="inline-block rounded bg-[#171A16] px-2 py-0.5 text-[10px] font-extrabold text-[#D7FF3F]">
+              LOẠI 1 · GIẢM PHẦN TRĂM (%)
+            </span>
+            <p className="mt-2 text-sm font-bold text-[#111310]">
+              Chiết khấu % theo tổng đơn &amp; Đặc quyền VIP ({promotions.filter((p) => p.promoType === 'PERCENT').length} mã)
+            </p>
+            <p className="mt-1 text-xs text-[#5E625A]">
+              VD: FITOS10 (-10%), FITOS20 (-20%), VIP15 (-15% riêng KH VIP), có kiểm soát đơn tối thiểu &amp; mức giảm trần.
+            </p>
+          </div>
+          <div className="rounded-2xl border border-[#DADCD3] bg-white p-4">
+            <span className="inline-block rounded bg-[#526B00] px-2 py-0.5 text-[10px] font-extrabold text-white">
+              LOẠI 2 · GIẢM TIỀN THEO ĐƠN / SỐ LƯỢNG
+            </span>
+            <p className="mt-2 text-sm font-bold text-[#111310]">
+              Giảm tiền cố định &amp; Combo số lượng món ({promotions.filter((p) => p.promoType === 'FIXED').length} mã)
+            </p>
+            <p className="mt-1 text-xs text-[#5E625A]">
+              VD: COMBO5 (mua từ 5 món giảm ngay 50.000₫), TANBINH50K (đơn từ 300.000₫ giảm thẳng 50.000₫).
+            </p>
+          </div>
+          <div className="rounded-2xl border border-[#DADCD3] bg-white p-4">
+            <span className="inline-block rounded bg-[#D7FF3F] px-2 py-0.5 text-[10px] font-extrabold text-[#111310]">
+              LOẠI 3 · MUA NHIỀU LŨY TIẾN BẬC THANG
+            </span>
+            <p className="mt-2 text-sm font-bold text-[#111310]">
+              Tự động nhân mức giảm theo mốc tiền ({promotions.filter((p) => p.promoType === 'STEP_AMOUNT').length} mã)
+            </p>
+            <p className="mt-1 text-xs text-[#5E625A]">
+              VD: MUA1TR — Cứ mỗi 1.000.000₫ tự động trừ 100.000₫ (mua 2M giảm 200K, mua 3M giảm 300K, trần 500K).
+            </p>
+          </div>
+        </section>
+
         {/* Khung Mô phỏng Giá trước giảm -> Giá sau giảm */}
         <section className="rounded-2xl border border-[#DADCD3] bg-white p-5 grid gap-5 lg:grid-cols-[1.2fr_1fr] items-center">
           <div>
@@ -337,7 +402,13 @@ function PromotionsManager() {
                 </tr>
               ) : (
                 promotions.map((p) => (
-                  <tr key={p.id} className="hover:bg-[#F9FAF6]">
+                  <tr
+                    key={p.id}
+                    onClick={() => setSelectedPromo(p)}
+                    className={`cursor-pointer transition-colors ${
+                      selectedPromo?.id === p.id ? 'bg-[#F3F9E1]' : 'hover:bg-[#F9FAF6]'
+                    }`}
+                  >
                     <td className="px-5 py-4">
                       <span className="inline-block rounded-lg bg-[#171A16] px-2.5 py-1 text-xs font-black text-[#D7FF3F] tracking-wider">
                         {p.code}
@@ -412,6 +483,82 @@ function PromotionsManager() {
             </tbody>
           </table>
         </section>
+
+        {/* SUB-FORM KHUYẾN MÃI: Danh sách các Hóa đơn đã áp dụng chương trình KM đang chọn (Main–Sub Form) */}
+        {selectedPromo && (
+          <section
+            data-testid="promotion-subform-orders"
+            aria-label="Chi tiết hóa đơn áp dụng khuyến mãi"
+            className="rounded-2xl border border-[#DADCD3] bg-white p-5 space-y-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EDEEE8] pb-3">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#526B00]">
+                  CHI TIẾT KHUYẾN MÃI (SUB-FORM) · BẤM DÒNG KHUYẾN MÃI BÊN TRÊN ĐỂ XEM NHANH
+                </p>
+                <h2 className="text-base font-black text-[#111310] mt-0.5">
+                  Các hóa đơn đã áp dụng mã [{selectedPromo.code}] — {selectedPromo.name} ({appliedOrders.length} hóa đơn)
+                </h2>
+              </div>
+              <span className="rounded-lg bg-[#171A16] px-3 py-1.5 text-xs font-bold text-[#D7FF3F]">
+                Quy tắc: {selectedPromo.ruleSummary}
+              </span>
+            </div>
+
+            {ordersLoading ? (
+              <p className="text-sm text-[#5E625A]">Đang tải danh sách hóa đơn áp dụng...</p>
+            ) : appliedOrders.length === 0 ? (
+              <p className="text-sm text-[#5E625A]">Chưa có hóa đơn thanh toán nào áp dụng chương trình này.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[760px] text-sm text-left">
+                  <thead className="bg-[#F5F5F0] text-[11px] font-bold uppercase text-[#5E625A]">
+                    <tr>
+                      <th className="px-4 py-2.5">Mã Hóa đơn</th>
+                      <th className="px-4 py-2.5">Khách hàng</th>
+                      <th className="px-4 py-2.5">Nhân viên xác nhận</th>
+                      <th className="px-4 py-2.5 text-right">Giá trước giảm</th>
+                      <th className="px-4 py-2.5 text-right">Tiền được giảm</th>
+                      <th className="px-4 py-2.5 text-right">Giá sau giảm</th>
+                      <th className="px-4 py-2.5 text-right">Ngày thanh toán</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#EDEEE8]">
+                    {appliedOrders.map((ord) => (
+                      <tr key={ord.orderId} className="hover:bg-[#F9FAF6]">
+                        <td className="px-4 py-2.5 font-mono text-xs font-bold text-[#111310]">{ord.orderReference}</td>
+                        <td className="px-4 py-2.5 font-medium text-[#111310]">
+                          {ord.customerName}
+                          {ord.customerPhone && <span className="text-xs text-[#5E625A]"> · {ord.customerPhone}</span>}
+                        </td>
+                        <td className="px-4 py-2.5 text-xs">
+                          {ord.employeeCode && (
+                            <span className="mr-1.5 rounded bg-[#171A16] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#D7FF3F]">
+                              {ord.employeeCode}
+                            </span>
+                          )}
+                          {ord.employeeName}
+                        </td>
+                        <td className="px-4 py-2.5 text-right font-mono text-xs text-[#5E625A] line-through tabular-nums">
+                          {formatCurrency(Number(ord.subtotalAmount))}
+                        </td>
+                        <td className="px-4 py-2.5 text-right font-mono text-xs font-bold text-emerald-700 tabular-nums">
+                          -{formatCurrency(Number(ord.discountAmount))}
+                        </td>
+                        <td className="px-4 py-2.5 text-right font-mono text-xs font-black text-[#111310] tabular-nums">
+                          {formatCurrency(Number(ord.totalAmount))}
+                        </td>
+                        <td className="px-4 py-2.5 text-right text-xs text-[#5E625A]">
+                          {new Date(ord.paidAt).toLocaleDateString('vi-VN')}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        )}
       </main>
 
       {/* Modal Thêm / Sửa KM */}

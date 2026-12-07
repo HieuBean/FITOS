@@ -7,15 +7,25 @@ import com.fitos.promotion.PromotionDtos.VipStatus;
 import com.fitos.promotion.PromotionService;
 import com.fitos.security.StudioContext;
 import lombok.RequiredArgsConstructor;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.font.PDType0Font;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.text.NumberFormat;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -25,6 +35,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class InvoiceService {
     private static final ZoneId ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final DateTimeFormatter DT_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm").withZone(ZONE);
     private final JdbcTemplate jdbc;
     private final PromotionService promotionService;
 
@@ -64,18 +75,20 @@ public class InvoiceService {
         params.add(studioId);
         StringBuilder condition = new StringBuilder();
 
+        // 1) Tìm kiếm nhanh (Mã HĐ, Tên/SĐT KH, Mã NV/Tên NV, Mã KM)
         if (request != null && request.keyword() != null && !request.keyword().isBlank()) {
             String keyword = request.keyword().trim();
             if (keyword.length() > 100) throw new BadRequestException("Từ khóa tìm kiếm quá dài");
             condition.append(" AND (POSITION(LOWER(?) IN LOWER(o.order_reference)) > 0")
                     .append(" OR POSITION(LOWER(?) IN LOWER(c.full_name)) > 0")
                     .append(" OR POSITION(LOWER(?) IN LOWER(COALESCE(c.phone,''))) > 0")
+                    .append(" OR POSITION(LOWER(?) IN LOWER(COALESCE(o.confirmed_by_code, se.employee_code, u.employee_code, ''))) > 0")
+                    .append(" OR POSITION(LOWER(?) IN LOWER(COALESCE(o.confirmed_by_name, se.full_name, u.full_name, ''))) > 0")
                     .append(" OR POSITION(LOWER(?) IN LOWER(COALESCE(o.discount_code,''))) > 0)");
-            params.add(keyword);
-            params.add(keyword);
-            params.add(keyword);
-            params.add(keyword);
+            for (int i = 0; i < 6; i++) params.add(keyword);
         }
+
+        // 2) Bộ lọc phạm vi ngày & loại đơn
         if (request != null && request.orderType() != null && !request.orderType().isBlank()) {
             condition.append(" AND o.order_type = ?");
             params.add(request.orderType().trim().toUpperCase(Locale.ROOT));
@@ -87,6 +100,54 @@ public class InvoiceService {
         if (request != null && request.to() != null) {
             condition.append(" AND COALESCE(o.paid_at, o.created_at) < ?");
             params.add(Timestamp.from(request.to().plusDays(1).atStartOfDay(ZONE).toInstant()));
+        }
+
+        // 3) Tìm kiếm nâng cao kết hợp toán tử AND hoặc OR (Khách hàng, Mã/Tên Nhân viên, Mã KM, Khoảng tổng tiền)
+        if (request != null) {
+            boolean useOr = "OR".equalsIgnoreCase(request.matchMode());
+            List<String> advClauses = new ArrayList<>();
+            List<Object> advParams = new ArrayList<>();
+
+            if (request.customerKeyword() != null && !request.customerKeyword().isBlank()) {
+                String ck = request.customerKeyword().trim();
+                advClauses.add("(POSITION(LOWER(?) IN LOWER(c.full_name)) > 0 OR POSITION(LOWER(?) IN LOWER(COALESCE(c.phone,''))) > 0)");
+                advParams.add(ck);
+                advParams.add(ck);
+            }
+            if (request.employeeKeyword() != null && !request.employeeKeyword().isBlank()) {
+                String ek = request.employeeKeyword().trim();
+                advClauses.add("(POSITION(LOWER(?) IN LOWER(COALESCE(o.confirmed_by_code, se.employee_code, u.employee_code, ''))) > 0 OR POSITION(LOWER(?) IN LOWER(COALESCE(o.confirmed_by_name, se.full_name, u.full_name, ''))) > 0)");
+                advParams.add(ek);
+                advParams.add(ek);
+            }
+            if (request.discountKeyword() != null && !request.discountKeyword().isBlank()) {
+                String dk = request.discountKeyword().trim();
+                advClauses.add("(POSITION(LOWER(?) IN LOWER(COALESCE(o.discount_code,''))) > 0 OR POSITION(LOWER(?) IN LOWER(COALESCE(o.discount_reason,''))) > 0)");
+                advParams.add(dk);
+                advParams.add(dk);
+            }
+            if (request.minAmount() != null || request.maxAmount() != null) {
+                if (request.minAmount() != null && request.maxAmount() != null) {
+                    if (request.minAmount().compareTo(request.maxAmount()) > 0) {
+                        throw new BadRequestException("Tổng tiền tối thiểu không được lớn hơn tổng tiền tối đa");
+                    }
+                    advClauses.add("(o.total_amount >= ? AND o.total_amount <= ?)");
+                    advParams.add(request.minAmount());
+                    advParams.add(request.maxAmount());
+                } else if (request.minAmount() != null) {
+                    advClauses.add("(o.total_amount >= ?)");
+                    advParams.add(request.minAmount());
+                } else {
+                    advClauses.add("(o.total_amount <= ?)");
+                    advParams.add(request.maxAmount());
+                }
+            }
+
+            if (!advClauses.isEmpty()) {
+                String joiner = useOr ? " OR " : " AND ";
+                condition.append(" AND (").append(String.join(joiner, advClauses)).append(")");
+                params.addAll(advParams);
+            }
         }
 
         Long total = jdbc.queryForObject("SELECT count(*) " + BASE + condition,
@@ -141,6 +202,85 @@ public class InvoiceService {
                   AND r.status='REFUNDED' ORDER BY r.created_at
                 """, (rs, index) -> toSummary(mapRaw(rs), vip), studioId, id);
         return new Detail(invoiceSummary, items, returns);
+    }
+
+    @Transactional(readOnly = true)
+    public byte[] exportPdf(Long id) {
+        Detail detail = get(id);
+        Summary inv = detail.invoice();
+        try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            PDType0Font font = PDType0Font.load(doc, locateFont());
+            PDPage page = new PDPage(PDRectangle.A4);
+            doc.addPage(page);
+            try (PDPageContentStream cs = new PDPageContentStream(doc, page)) {
+                float y = 790f;
+                y = writePdfLine(cs, font, 14, 36, y, "FITOS STUDIO - HÓA ĐƠN BÁN HÀNG (IN ẤN)");
+                y = writePdfLine(cs, font, 10, 36, y - 4, "Mã hóa đơn: " + inv.reference() + "  |  Ngày lập: " + DT_FMT.format(inv.paidAt()));
+                y = writePdfLine(cs, font, 10, 36, y, "Khách hàng: " + inv.customerName()
+                        + (inv.customerPhone() != null ? " (" + inv.customerPhone() + ")" : "")
+                        + (inv.customerIsVip() ? " - [" + inv.customerVipLabel() + "]" : ""));
+                String empDisplay = (inv.employeeCode() != null ? "[" + inv.employeeCode() + "] " : "") + inv.employeeName();
+                y = writePdfLine(cs, font, 10, 36, y, "Nhân viên xác nhận: " + empDisplay);
+                y = writePdfLine(cs, font, 10, 36, y - 6, "-----------------------------------------------------------------------------------------");
+                y = writePdfLine(cs, font, 10, 36, y, "CHI TIẾT MẶT HÀNG (CTHD):");
+                int idx = 1;
+                for (Item item : detail.items()) {
+                    if (y < 100) break;
+                    String rowText = String.format("%d. %s  |  SL: %d  |  Đơn giá: %s  |  Thành tiền: %s",
+                            idx++, item.name(), item.quantity(), fmtMoney(item.unitPrice()), fmtMoney(item.totalPrice()));
+                    y = writePdfLine(cs, font, 9, 42, y, rowText);
+                }
+                y = writePdfLine(cs, font, 10, 36, y - 4, "-----------------------------------------------------------------------------------------");
+                y = writePdfLine(cs, font, 10, 36, y, "Giá trước giảm (Tạm tính): " + fmtMoney(inv.subtotalAmount()));
+                y = writePdfLine(cs, font, 10, 36, y, "Giảm giá / Khuyến mãi"
+                        + (inv.discountCode() != null ? " (" + inv.discountCode() + ")" : "")
+                        + ": -" + fmtMoney(inv.discountAmount()));
+                if (inv.discountReason() != null && !inv.discountReason().isBlank()) {
+                    y = writePdfLine(cs, font, 9, 36, y, "Chi tiết KM: " + inv.discountReason());
+                }
+                y = writePdfLine(cs, font, 12, 36, y - 4, "TỔNG THANH TOÁN (SAU GIẢM): " + fmtMoney(inv.totalAmount()));
+                if (inv.notes() != null && !inv.notes().isBlank()) {
+                    y = writePdfLine(cs, font, 9, 36, y - 4, "Ghi chú: " + inv.notes());
+                }
+                writePdfLine(cs, font, 9, 36, y - 16, "Cảm ơn Quý khách đã mua sắm và tập luyện tại hệ thống FITOS!");
+            }
+            doc.save(out);
+            return out.toByteArray();
+        } catch (IOException ex) {
+            throw new IllegalStateException("Không xuất được PDF hóa đơn", ex);
+        }
+    }
+
+    private float writePdfLine(PDPageContentStream cs, PDType0Font font, int size, float x, float y, String text) throws IOException {
+        String safe = text == null ? "" : text.replace('\n', ' ').replace('\r', ' ');
+        if (safe.length() > 105) {
+            safe = safe.substring(0, 102) + "...";
+        }
+        cs.beginText();
+        cs.setFont(font, size);
+        cs.newLineAtOffset(x, y);
+        cs.showText(safe);
+        cs.endText();
+        return y - (size + 6);
+    }
+
+    private String fmtMoney(BigDecimal value) {
+        return NumberFormat.getNumberInstance(Locale.forLanguageTag("vi-VN"))
+                .format(value == null ? BigDecimal.ZERO : value) + " đ";
+    }
+
+    private File locateFont() {
+        for (String path : List.of(
+                "C:/Windows/Fonts/arial.ttf",
+                "/usr/share/fonts/dejavu/DejaVuSans.ttf",
+                "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+                "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf",
+                "/System/Library/Fonts/Supplemental/Arial.ttf",
+                "/System/Library/Fonts/Supplemental/Arial Unicode.ttf")) {
+            File file = new File(path);
+            if (file.isFile()) return file;
+        }
+        throw new IllegalStateException("Máy chủ thiếu font Unicode để xuất PDF");
     }
 
     @Transactional
