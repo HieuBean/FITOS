@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cẩm Nang Toàn Tập FITOS — Bảo Vệ Đồ Án & Gói 70%</title>
+  <style>
+    :root {
+      --bg: #F5F5F0;
+      --surface: #FFFFFF;
+      --dark: #171A16;
+      --lime: #D7FF3F;
+      --olive: #526B00;
+      --border: #DADCD3;
+      --text: #111310;
+      --muted: #5E625A;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 290px minmax(0, 1fr);
+      min-height: 100vh;
+    }
+    .sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      background: var(--dark);
+      color: #ECEDE6;
+      padding: 20px 16px;
+      border-right: 1px solid rgba(255,255,255,0.1);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid rgba(255,255,255,0.12);
+      margin-bottom: 14px;
+    }
+    .brand-badge {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: var(--lime);
+      color: var(--dark);
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .brand-title { font-weight: 800; font-size: 15px; line-height: 1.2; }
+    .brand-sub { font-size: 11px; color: #A8ADA2; }
+    .search-box {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(255,255,255,0.08);
+      color: #fff;
+      font-size: 13px;
+      margin-bottom: 12px;
+    }
+    .search-box::placeholder { color: #A8ADA2; }
+    .print-btn {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: none;
+      background: var(--lime);
+      color: var(--dark);
+      font-weight: 800;
+      font-size: 12px;
+      cursor: pointer;
+      margin-bottom: 14px;
+    }
+    .print-btn:hover { filter: brightness(0.94); }
+    .toc-nav { display: flex; flex-direction: column; gap: 3px; }
+    .toc-link {
+      color: #C7CBC0;
+      text-decoration: none;
+      font-size: 12.5px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      line-height: 1.35;
+      transition: background 0.15s, color 0.15s;
+    }
+    .toc-link:hover { background: rgba(255,255,255,0.08); color: #fff; }
+    .toc-l2 { font-weight: 700; color: #ECEDE6; margin-top: 6px; }
+    .toc-l3 { padding-left: 18px; font-size: 12px; color: #A8ADA2; }
+
+    .content-wrap {
+      padding: 32px 40px 72px;
+      max-width: 1060px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    .mobile-bar {
+      display: none;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: var(--dark);
+      color: #fff;
+      padding: 10px 16px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .mobile-btn {
+      background: var(--lime);
+      color: var(--dark);
+      border: none;
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-weight: 800;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    h1 {
+      font-size: 30px;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      margin: 0 0 18px;
+      padding-bottom: 14px;
+      border-bottom: 3px solid var(--dark);
+    }
+    h2 {
+      font-size: 22px;
+      font-weight: 800;
+      margin: 34px 0 12px;
+      padding: 10px 14px;
+      background: var(--dark);
+      color: var(--lime);
+      border-radius: 10px;
+      scroll-margin-top: 20px;
+    }
+    h3 {
+      font-size: 17px;
+      font-weight: 800;
+      margin: 24px 0 10px;
+      color: var(--olive);
+      border-left: 4px solid var(--lime);
+      padding-left: 10px;
+      scroll-margin-top: 20px;
+    }
+    h4 { font-size: 15px; font-weight: 700; margin: 18px 0 8px; }
+    p { margin: 10px 0; }
+    ul, ol { margin: 10px 0 14px; padding-left: 22px; }
+    li { margin: 5px 0; }
+    li.sub-li { margin-left: 18px; list-style-type: circle; }
+    hr { border: none; border-top: 1px solid var(--border); margin: 28px 0; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.88em;
+      background: #EAECE4;
+      color: #1A2400;
+      padding: 2px 5px;
+      border-radius: 5px;
+    }
+    .file-ref {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.85em;
+      background: #F1F6DE;
+      color: #3F5200;
+      border: 1px solid #C8D994;
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-weight: 600;
+    }
+    .math-inline {
+      font-family: Georgia, "Times New Roman", serif;
+      font-style: italic;
+      background: #F9FAF6;
+      padding: 1px 4px;
+      border-radius: 4px;
+    }
+    .math-block {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 16px;
+      text-align: center;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin: 12px 0;
+      font-weight: 600;
+    }
+    .alert {
+      border-radius: 12px;
+      padding: 14px 18px;
+      margin: 16px 0;
+      border-left: 5px solid;
+      background: #fff;
+    }
+    .alert-important { border-color: #B45309; background: #FFFBEB; }
+    .alert-tip { border-color: var(--olive); background: #F3F9E1; }
+    .alert-note { border-color: #2563EB; background: #EFF6FF; }
+    .alert-title { font-weight: 800; font-size: 12px; letter-spacing: 0.06em; margin-bottom: 4px; }
+
+    .table-wrap {
+      overflow-x: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin: 14px 0 20px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    th {
+      background: #ECEDE6;
+      color: var(--dark);
+      font-weight: 800;
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 2px solid var(--border);
+    }
+    td {
+      padding: 9px 12px;
+      border-bottom: 1px solid #EDEEE8;
+      vertical-align: top;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:nth-child(even) td { background: #FAFBF8; }
+
+    .code-box {
+      background: #141713;
+      color: #ECEDE6;
+      border-radius: 12px;
+      overflow: hidden;
+      margin: 14px 0 18px;
+      border: 1px solid #2B3029;
+    }
+    .code-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #1E221C;
+      padding: 7px 14px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--lime);
+      letter-spacing: 0.06em;
+    }
+    .copy-btn {
+      background: rgba(255,255,255,0.12);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .copy-btn:hover { background: var(--lime); color: var(--dark); }
+    pre {
+      margin: 0;
+      padding: 14px 16px;
+      overflow-x: auto;
+      font-size: 12.5px;
+      line-height: 1.55;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    pre code { background: none; color: inherit; padding: 0; font-size: inherit; }
+
+    .mermaid-wrap {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin: 16px 0;
+      overflow-x: auto;
+      text-align: center;
+    }
+    mark.hl { background: #D7FF3F; color: #111310; padding: 0 2px; border-radius: 3px; }
+
+    @media (max-width: 960px) {
+      .layout { grid-template-columns: 1fr; }
+      .mobile-bar { display: flex; }
+      .sidebar {
+        display: none;
+        position: fixed;
+        inset: 48px 0 0 0;
+        height: auto;
+        z-index: 40;
+      }
+      .sidebar.open { display: block; }
+      .content-wrap { padding: 20px 16px 56px; }
+    }
+    @media print {
+      .sidebar, .mobile-bar, .copy-btn { display: none !important; }
+      .layout { display: block; }
+      .content-wrap { max-width: 100%; padding: 0; }
+      body { background: #fff; }
+      h2 { break-after: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="mobile-bar">
+    <strong>FITOS — Cẩm Nang Gói 70%</strong>
+    <button class="mobile-btn" onclick="document.querySelector('.sidebar').classList.toggle('open')">Mục lục</button>
+  </div>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-badge">F</div>
+        <div>
+          <div class="brand-title">FITOS Docs</div>
+          <div class="brand-sub">Cẩm nang Bảo vệ &amp; Gói 70%</div>
+        </div>
+      </div>
+      <input id="doc-search" class="search-box" type="search" placeholder="Tìm nhanh (VD: VIP, Excel, OR, PT)..." oninput="filterToc(this.value)" />
+      <button type="button" class="print-btn" onclick="window.print()">In / Lưu ra file PDF</button>
+      <nav class="toc-nav" id="toc-nav">
+        <a href="#phần-1-chiến-thuật-chọn-3-thực-thể-dễ-ăn-điểm-nhất-trong-fitos" class="toc-link toc-l2">Phần 1. Chiến Thuật Chọn 3 Thực Thể &quot;Dễ Ăn Điểm Nhất&quot; Trong FITOS</a>
+<a href="#phần-2-mô-hình-3-lớp-chung-cho-mọi-chức-năng-thuộc-câu-này-là-trả-lời-được-mọi-thực-thể" class="toc-link toc-l2">Phần 2. Mô Hình 3 Lớp Chung Cho Mọi Chức Năng (Thuộc Câu Này Là Trả Lời Được Mọi Thực Thể)</a>
+<a href="#phần-3-giải-thích-chi-tiết-code-từng-thực-thể-thêm-sửa-xóangưng-tìm-kiếm" class="toc-link toc-l2">Phần 3. Giải Thích Chi Tiết Code Từng Thực Thể (Thêm – Sửa – Xóa/Ngưng – Tìm Kiếm)</a>
+<a href="#thực-thể-1-khách-hàng-customer-bảng-customers" class="toc-link toc-l3">Thực thể 1: KHÁCH HÀNG (`Customer` — Bảng `customers`)</a>
+<a href="#thực-thể-2-nhân-viên-studioemployee-bảng-studio-employees" class="toc-link toc-l3">Thực thể 2: NHÂN VIÊN (`StudioEmployee` — Bảng `studio_employees`)</a>
+<a href="#thực-thể-3-sản-phẩm-product-bảng-products" class="toc-link toc-l3">Thực thể 3: SẢN PHẨM (`Product` — Bảng `products`)</a>
+<a href="#phần-4-bộ-10-câu-hỏi-cô-hay-hỏi-nhất-ở-gói-50-cách-trả-lời-ăn-trọn-điểm" class="toc-link toc-l2">Phần 4. Bộ 10 Câu Hỏi Cô Hay Hỏi Nhất Ở Gói 50% &amp; Cách Trả Lời Ăn Trọn Điểm</a>
+<a href="#phần-5-checklist-trước-khi-ngồi-vào-bàn-chấm-gói-50" class="toc-link toc-l2">Phần 5. Checklist Trước Khi Ngồi Vào Bàn Chấm Gói 50%</a>
+      </nav>
+    </aside>
+    <main class="content-wrap" id="main-content">
+      <h1 id="cẩm-nang-chinh-phục-gói-50-dự-án-fitos">Cẩm Nang Chinh Phục Gói 50% — Dự Án FITOS</h1>
+<div class="alert alert-important"><div class="alert-title">QUAN TRỌNG</div><div class="alert-body"><strong>Quy chế chính thức của Giảng viên cho Gói 50%:</strong><br/>- <strong>Yêu cầu:</strong> Giải thích được code phần việc của mình trên <strong>3 thực thể</strong> (ví dụ: <strong>Khách hàng</strong>, <strong>Nhân viên</strong>, <strong>Sản phẩm</strong>) với các chức năng <strong>Thêm – Sửa – Xóa (Ngưng hoạt động) – Tìm kiếm</strong>.<br/>- <strong>Đặc quyền của Gói 50%:</strong> <strong>KHÔNG phải code lại</strong>, <strong>KHÔNG bị hỏi Thống kê</strong>, cô chỉ <strong>hỏi xoay quanh 3 chức năng</strong> ngay trên phần code bạn trình bày.<br/>- <strong>Công thức điểm:</strong> <span class="math-inline">\text{Điểm GK} = 1 (Seminar) + (1 ~ 2) (Quá trình) + \text{Gói 50\%}</span>. Chỉ cần nắm chắc 100% tài liệu này là bạn lấy trọn gói an toàn tuyệt đối, không bao giờ bị rớt xuống Gói Phạt.</div></div>
+<hr />
+<h2 id="phần-1-chiến-thuật-chọn-3-thực-thể-dễ-ăn-điểm-nhất-trong-fitos">Phần 1. Chiến Thuật Chọn 3 Thực Thể &quot;Dễ Ăn Điểm Nhất&quot; Trong FITOS</h2>
+<p>Để trả lời mượt mà khi cô hỏi <em>&quot;Phần việc của em làm những thực thể nào? Mở code Thêm / Sửa / Xóa / Tìm kiếm cho cô xem&quot;</em>, bạn hãy chốt đúng <strong>3 thực thể gắn chặt với phần giao diện &amp; backend bạn trực tiếp phụ trách</strong>:</p>
+<div class="table-wrap"><table><thead><tr><th>Thực thể</th><th>Bảng Database</th><th>File Giao diện (Frontend)</th><th>File Controller (Lớp 1)</th><th>File Service (Lớp 2)</th></tr></thead><tbody><tr><td><strong>1. Khách hàng</strong> (<code>Customer</code>)</td><td><code>customers</code></td><td><span class="file-ref" title="file:///Users/dangkhoa/FITOS/frontend/src/app/dashboard/customers/page.tsx">customers/page.tsx</span></td><td><span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/customer/CustomerController.java">CustomerController.java</span></td><td><span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/customer/CustomerService.java">CustomerService.java</span></td></tr><tr><td><strong>2. Nhân viên</strong> (<code>StudioEmployee</code>)</td><td><code>studio_employees</code></td><td><span class="file-ref" title="file:///Users/dangkhoa/FITOS/frontend/src/app/dashboard/staff/page.tsx">staff/page.tsx</span></td><td><span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/employee/StudioEmployeeController.java">StudioEmployeeController.java</span></td><td><span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/employee/StudioEmployeeService.java">StudioEmployeeService.java</span></td></tr><tr><td><strong>3. Sản phẩm</strong> (<code>Product</code>)</td><td><code>products</code></td><td><span class="file-ref" title="file:///Users/dangkhoa/FITOS/frontend/src/app/dashboard/retail/page.tsx">retail/page.tsx</span></td><td><span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/controller/ProductController.java">ProductController.java</span></td><td><span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/service/ProductService.java">ProductService.java</span></td></tr></tbody></table></div>
+<p><em>(Ghi chú thêm: Nếu cô hỏi muốn xem chức năng </em>*Xóa cứng <code>DELETE</code>** trong DB thay vì xóa mềm/ngưng hoạt động, bạn mở thêm <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/controller/UserController.java">UserController.java</span> <span class="math-inline">→</span> <code>DELETE /api/users/{id}</code> ở trang Quản trị tài khoản <code>/dashboard/users</code> — còn với Khách hàng, Nhân viên, Sản phẩm trong nghiệp vụ thực tế không xóa cứng để tránh làm đứt khóa ngoại Hóa đơn cũ, mà dùng **Ngưng hoạt động (<code>is_active = false</code>)*<em>!)</em></p>
+<hr />
+<h2 id="phần-2-mô-hình-3-lớp-chung-cho-mọi-chức-năng-thuộc-câu-này-là-trả-lời-được-mọi-thực-thể">Phần 2. Mô Hình 3 Lớp Chung Cho Mọi Chức Năng (Thuộc Câu Này Là Trả Lời Được Mọi Thực Thể)</h2>
+<p>Khi cô chỉ vào màn hình và hỏi: <em>&quot;Bấm nút Lưu thêm mới / Tìm kiếm thì code chạy đi đâu?&quot;</em>, bạn chỉ cần đọc đúng 4 bước theo sơ đồ này:</p>
+<div class="mermaid-wrap"><div class="mermaid">flowchart LR
+    FE[&quot;1. Giao diện Next.js\n(Form / Ô tìm kiếm)\ngọi axios (api.ts)&quot;]
+    CTRL[&quot;2. Controller (@RestController)\nKiểm tra quyền @PreAuthorize\n&amp; @Valid dữ liệu đầu vào&quot;]
+    SVC[&quot;3. Service (@Service)\nKiểm tra trùng mã/SĐT,\nxử lý logic nghiệp vụ&quot;]
+    DB[(&quot;4. Repository / JdbcTemplate\nChạy SQL lưu/tìm trong\nPostgreSQL&quot;)]
+
+    FE --&gt;|HTTP GET/POST/PUT/PATCH + JWT| CTRL --&gt; SVC --&gt; DB</div></div>
+<hr />
+<h2 id="phần-3-giải-thích-chi-tiết-code-từng-thực-thể-thêm-sửa-xóangưng-tìm-kiếm">Phần 3. Giải Thích Chi Tiết Code Từng Thực Thể (Thêm – Sửa – Xóa/Ngưng – Tìm Kiếm)</h2>
+<h3 id="thực-thể-1-khách-hàng-customer-bảng-customers">Thực thể 1: KHÁCH HÀNG (<code>Customer</code> — Bảng <code>customers</code>)</h3>
+<ul>
+<li><strong>Đường dẫn trang web:</strong> <code>http://localhost:3000/dashboard/customers</code></li>
+<li>**Database (<code>customers</code>):** <code>id</code>, <code>studio_id</code>, <code>full_name</code>, <code>phone</code> (unique theo studio), <code>email</code>, <code>date_of_birth</code>, <code>gender</code>, <code>fitness_goal</code>, <code>address</code>, <code>notes</code>, <code>is_vip_manual</code>, <code>status</code>.</li>
+<li class="sub-li"><em>Lưu ý logic DB:</em> Bảng <code>customers</code> **không chứa <code>order_id</code>** vì Khách hàng ra đời trước Hóa đơn; bảng <code>orders</code> mới giữ khóa ngoại <code>customer_id</code>.</li>
+</ul>
+<div class="table-wrap"><table><thead><tr><th>Thao tác</th><th>Luồng chạy chi tiết (FE <span class="math-inline">→</span> Controller <span class="math-inline">→</span> Service <span class="math-inline">→</span> DB)</th></tr></thead><tbody><tr><td><strong>Tìm kiếm</strong></td><td>• <strong>FE:</strong> Nhập tên/SĐT vào ô tìm kiếm hoặc chọn bộ lọc <code>Trạng thái gói</code> / nút <code>Chỉ hiện KH VIP</code> (<code>customers/page.tsx</code>) <span class="math-inline">→</span> gọi <code>GET /api/customers?search=...&amp;membershipStatus=...&amp;vipOnly=...</code><br/>• <strong>BE:</strong> <code>CustomerController.list()</code> gọi <code>CustomerService.list()</code> dùng <code>JdbcTemplate</code> nối điều kiện <code>LOWER(c.full_name) LIKE ? OR c.phone LIKE ?</code> theo đúng <code>studio_id</code>, phân trang <code>LIMIT ? OFFSET ?</code> và tính kèm hạng VIP từ <code>PromotionService.getVipStatusMap()</code>.</td></tr><tr><td><strong>Thêm mới</strong></td><td>• <strong>FE:</strong> Bấm <code>+ Thêm khách hàng</code>, điền Họ tên, SĐT, Mục tiêu tập <span class="math-inline">→</span> bấm Lưu gọi <code>POST /api/customers</code>.<br/>• <strong>BE:</strong> <code>CustomerController.create()</code> kiểm tra <code>@Valid CreateCustomerRequest</code> <span class="math-inline">→</span> <code>CustomerService.create()</code> kiểm tra SĐT đã tồn tại trong studio chưa (<code>existsByPhoneAndStudioId</code>), nếu chưa thì lưu bản ghi mới vào <code>customers</code> và trả HTTP <code>201 Created</code>.</td></tr><tr><td><strong>Sửa</strong></td><td>• <strong>FE:</strong> Bấm <code>Sửa</code> trên dòng khách hàng <span class="math-inline">→</span> điền form <span class="math-inline">→</span> gọi <code>PUT /api/customers/{id}</code>.<br/>• <strong>BE:</strong> <code>CustomerService.update()</code> tìm khách hàng theo <code>id</code> và <code>studio_id</code> (tránh sửa nhầm chi nhánh khác), kiểm tra trùng SĐT nếu có đổi SĐT, cập nhật thông tin &amp; cờ <code>isVipManual</code> xuống DB.</td></tr><tr><td><strong>Xóa / Ngưng</strong></td><td>• Trong nghiệp vụ phòng tập, khách hàng đã có lịch sử mua hàng/thẻ tập nên <strong>không xóa cứng</strong> (sẽ mất lịch sử hóa đơn), mà chuyển <code>status</code> hoặc khóa tài khoản liên kết ở <code>/dashboard/users</code> (<code>DELETE /api/users/{id}</code> nếu là tài khoản test chưa phát sinh dữ liệu).</td></tr></tbody></table></div>
+<hr />
+<h3 id="thực-thể-2-nhân-viên-studioemployee-bảng-studio-employees">Thực thể 2: NHÂN VIÊN (<code>StudioEmployee</code> — Bảng <code>studio_employees</code>)</h3>
+<ul>
+<li><strong>Đường dẫn trang web:</strong> <code>http://localhost:3000/dashboard/staff</code></li>
+<li>**Database (<code>studio_employees</code>):** <code>id</code>, <code>studio_id</code>, <code>employee_code</code> (<code>NV-0101</code>, unique theo studio), <code>full_name</code>, <code>normalized_name</code> (tên không dấu để tra cứu nhanh), <code>position</code>, <code>phone</code>, <code>is_active</code>.</li>
+<li><strong>Điểm nhấn nghiệp vụ riêng:</strong> Tất cả nhân viên quầy xài chung 1 tài khoản đăng nhập nhưng mỗi người đều có <strong>Mã NV riêng lưu trong DB</strong>. Khi xác nhận đơn hàng trên <code>/dashboard/retail-orders</code>, nhân viên gõ tên <span class="math-inline">→</span> hệ thống gọi <code>GET /api/employees/lookup?name=...</code> tự động điền <code>NV-XXXX</code>.</li>
+</ul>
+<div class="table-wrap"><table><thead><tr><th>Thao tác</th><th>Luồng chạy chi tiết (FE <span class="math-inline">→</span> Controller <span class="math-inline">→</span> Service <span class="math-inline">→</span> DB)</th></tr></thead><tbody><tr><td><strong>Tìm kiếm</strong></td><td>• **FE (<code>staff/page.tsx</code>):** Gõ Mã NV (<code>NV-0101</code>) hoặc tên vào ô tìm kiếm (hoặc bật *Tìm nâng cao <code>OR</code>/<code>AND</code>*) <span class="math-inline">→</span> lọc danh sách nhân viên không phân biệt dấu tiếng Việt (<code>normText</code>).<br/>• **Tra cứu tự điền Mã NV (<code>GET /api/employees/lookup?name=...</code>):** <code>StudioEmployeeService.lookupByName()</code> chuẩn hóa tên không dấu (<code>normalizeName</code>), ưu tiên khớp chính xác họ tên hoặc cụm tên cuối để trả về đúng <code>employeeCode</code>.</td></tr><tr><td><strong>Thêm mới</strong></td><td>• <strong>FE:</strong> Bấm <code>+ Cấp mã nhân viên mới</code> <span class="math-inline">→</span> nhập Họ tên, Chức vụ, SĐT (Mã NV để trống sẽ tự sinh) <span class="math-inline">→</span> gọi <code>POST /api/employees</code>.<br/>• <strong>BE:</strong> <code>StudioEmployeeController.create()</code> gọi <code>StudioEmployeeService.create()</code>. Nếu chưa nhập <code>employeeCode</code>, hàm <code>generateNextEmployeeCode()</code> tự tìm mã lớn nhất rồi cộng thêm 1 (VD: <code>NV-0106</code>), kiểm tra không trùng mã (<code>existsByStudioIdAndEmployeeCodeIgnoreCase</code>) rồi lưu vào <code>studio_employees</code>.</td></tr><tr><td><strong>Sửa</strong></td><td>• <strong>FE:</strong> Bấm <code>Sửa</code> trên dòng nhân viên <span class="math-inline">→</span> gọi <code>PUT /api/employees/{id}</code>.<br/>• <strong>BE:</strong> <code>StudioEmployeeService.update()</code> tìm theo <code>findByIdAndStudioId</code>, kiểm tra trùng mã nếu đổi mã mới, tự cập nhật lại cả <code>fullName</code> lẫn <code>normalizedName</code> không dấu và lưu DB.</td></tr><tr><td><strong>Xóa / Ngưng</strong></td><td>• <strong>FE:</strong> Bấm <code>Ngưng mã</code> / <code>Mở lại</code> <span class="math-inline">→</span> gọi <code>PATCH /api/employees/{id}/toggle</code>.<br/>• <strong>BE:</strong> <code>StudioEmployeeService.toggleActive()</code> đảo trạng thái <code>isActive = !isActive</code>. Khi <code>isActive = false</code>, nhân viên này vẫn giữ tên trên các hóa đơn cũ đã xác nhận nhưng không thể dùng mã để xác nhận đơn mới nữa.</td></tr></tbody></table></div>
+<hr />
+<h3 id="thực-thể-3-sản-phẩm-product-bảng-products">Thực thể 3: SẢN PHẨM (<code>Product</code> — Bảng <code>products</code>)</h3>
+<ul>
+<li><strong>Đường dẫn trang web:</strong> <code>http://localhost:3000/dashboard/retail</code></li>
+<li>**Database (<code>products</code>):** <code>id</code>, <code>studio_id</code>, <code>category_id</code>, <code>sku</code> (unique theo studio), <code>barcode</code>, <code>name</code>, <code>unit</code>, <code>cost_price</code>, <code>sell_price</code> (đã gồm VAT), <code>vat_rate</code>, <code>stock_quantity</code> (<code>CHECK &gt;= 0</code>), <code>low_stock_threshold</code>, <code>image_url</code>, <code>is_active</code>.</li>
+</ul>
+<div class="table-wrap"><table><thead><tr><th>Thao tác</th><th>Luồng chạy chi tiết (FE <span class="math-inline">→</span> Controller <span class="math-inline">→</span> Service <span class="math-inline">→</span> DB)</th></tr></thead><tbody><tr><td><strong>Tìm kiếm</strong></td><td>• **FE (<code>retail/page.tsx</code>):** Tải danh sách sản phẩm qua <code>GET /api/retail/products</code>, sau đó tìm kiếm tức thì theo Tên / SKU / Barcode (bỏ dấu tiếng Việt bằng <code>normalizeProductSearch</code>), lọc theo Danh mục và Khoảng giá bán từ–đến.<br/>• <strong>BE:</strong> <code>ProductController.searchProducts()</code> gọi <code>ProductService.searchProducts()</code> lọc theo <code>studioId</code>, <code>categoryId</code>, <code>activeOnly</code> và từ khóa trên DB.</td></tr><tr><td><strong>Thêm mới</strong></td><td>• <strong>FE:</strong> Bấm <code>+ Thêm sản phẩm</code> <span class="math-inline">→</span> nhập SKU, Tên, Đơn vị, Giá chưa VAT, % VAT (giao diện tự xem trước Giá bán gồm VAT) <span class="math-inline">→</span> gọi <code>POST /api/retail/products</code>.<br/>• <strong>BE:</strong> <code>ProductController.createProduct()</code> <span class="math-inline">→</span> <code>ProductService.createProduct()</code> kiểm tra trùng <code>sku</code> và <code>barcode</code> trong studio, gán tồn kho ban đầu bằng <code>0</code> (tồn kho chỉ tăng khi lập Phiếu nhập hàng) rồi lưu vào <code>products</code>.</td></tr><tr><td><strong>Sửa</strong></td><td>• <strong>FE:</strong> Bấm <code>Sửa</code> trên sản phẩm <span class="math-inline">→</span> <code>retailPrice.ts</code> quy đổi ngược giá trước VAT để tránh nhân VAT 2 lần <span class="math-inline">→</span> gọi <code>PUT /api/retail/products/{id}</code>.<br/>• <strong>BE:</strong> <code>ProductService.updateProduct()</code> cập nhật tên, danh mục, giá bán, VAT, ngưỡng cảnh báo tồn thấp và URL ảnh sản phẩm.</td></tr><tr><td><strong>Xóa / Ngưng</strong></td><td>• <strong>FE:</strong> Bấm <code>Ngừng</code> / <code>Mở</code> trên dòng sản phẩm <span class="math-inline">→</span> gọi <code>PATCH /api/retail/products/{id}/toggle</code>.<br/>• <strong>BE:</strong> <code>ProductService.toggleProduct()</code> đảo cờ <code>isActive</code> (xóa mềm). Sản phẩm ngừng bán sẽ tự ẩn khỏi Trang Khách hàng (<code>/</code>) và quầy POS nhưng vẫn giữ nguyên lịch sử trong các Hóa đơn cũ (<code>order_items</code>).</td></tr></tbody></table></div>
+<hr />
+<h2 id="phần-4-bộ-10-câu-hỏi-cô-hay-hỏi-nhất-ở-gói-50-cách-trả-lời-ăn-trọn-điểm">Phần 4. Bộ 10 Câu Hỏi Cô Hay Hỏi Nhất Ở Gói 50% &amp; Cách Trả Lời Ăn Trọn Điểm</h2>
+<ol>
+<li><strong>Hỏi:</strong> <em>Gói 50% em làm phần nào? Mở giao diện và code 3 thực thể của em lên cho cô xem.</em></li>
+</ol>
+<ul>
+<li class="sub-li"><strong>Đáp:</strong> Em phụ trách quản lý 3 thực thể cốt lõi là **Khách hàng (<code>customers</code>)<strong>, </strong>Nhân viên (<code>studio_employees</code>)<strong>, và </strong>Sản phẩm (<code>products</code>)<strong> cùng toàn bộ thao tác Thêm – Sửa – Ngưng/Xóa – Tìm kiếm theo kiến trúc 3 lớp </strong>Frontend (Next.js) <span class="math-inline">→</span> Controller <span class="math-inline">→</span> Service <span class="math-inline">→</span> PostgreSQL*<em>. </em>(Mở lần lượt 3 file ở bảng Phần 1).*</li>
+</ul>
+<ol>
+<li><strong>Hỏi:</strong> *Giải thích dòng <code>@Valid</code> và <code>@PreAuthorize</code> ở Controller dùng để làm gì?*</li>
+</ol>
+<ul>
+<li class="sub-li"><strong>Đáp:</strong> <code>@PreAuthorize</code> kiểm tra quyền vai trò của JWT trước khi cho chạy hàm (VD: <code>Roles.MANAGEMENT</code> chỉ cho Quản lý/Admin thêm sửa sản phẩm, Lễ tân gọi sẽ bị chặn <code>403</code>). Còn <code>@Valid</code> tự động kiểm tra ràng buộc dữ liệu trên DTO (như <code>@NotBlank</code>, <code>@Pattern</code>, <code>@DecimalMin</code>), sai định dạng sẽ trả <code>400 Bad Request</code> kèm thông báo tiếng Việt.</li>
+</ul>
+<ol>
+<li><strong>Hỏi:</strong> *Tại sao khi Xóa sản phẩm hoặc Nhân viên em lại dùng nút &quot;Ngừng&quot; (<code>toggle</code>) thay vì lệnh <code>DELETE</code> xóa mất khỏi Database?*</li>
+</ol>
+<ul>
+<li class="sub-li"><strong>Đáp:</strong> Vì Sản phẩm và Nhân viên đều đã liên kết khóa ngoại với bảng Hóa đơn (<code>orders</code>, <code>order_items</code>) và Phiếu nhập (<code>purchase_receipts</code>). Nếu xóa cứng (<code>DELETE</code>), hoặc là Database chặn lỗi khóa ngoại, hoặc là làm mất dữ liệu lịch sử hóa đơn cũ. Nên dùng xóa mềm (<code>is_active = false</code>) để ẩn khỏi giao dịch mới nhưng vẫn bảo toàn lịch sử.</li>
+</ul>
+<ol>
+<li><strong>Hỏi:</strong> *Thế trong dự án có chỗ nào xóa cứng (<code>DELETE</code>) không?*</li>
+</ol>
+<ul>
+<li class="sub-li"><strong>Đáp:</strong> Có ạ, ở màn hình Quản trị tài khoản (<code>/dashboard/users</code>, <code>UserController.delete()</code> gọi <code>userRepository.delete(user)</code>) cho phép Admin xóa các tài khoản mới tạo hoặc tài khoản test chưa phát sinh giao dịch, nhưng vẫn chặn không cho tự xóa chính mình hay xóa Admin hệ thống.</li>
+</ul>
+<ol>
+<li><strong>Hỏi:</strong> *Trong code Tìm kiếm ở Frontend (<code>retail/page.tsx</code>, <code>staff/page.tsx</code>), em xử lý thế nào để gõ không dấu vẫn tìm ra tiếng Việt có dấu?*</li>
+</ol>
+<ul>
+<li class="sub-li"><strong>Đáp:</strong> Em viết hàm chuẩn hóa chuỗi (<code>normalize(&#x27;NFD&#x27;)</code> tách dấu rồi dùng regex <code>/[\u0300-\u036f]/g</code> xóa dấu thanh, đổi <code>đ -&gt; d</code> và chuyển về chữ thường <code>.toLowerCase()</code>). Còn ở Backend (<code>StudioEmployeeService.normalizeName</code>), em cũng chuẩn hóa y hệt bằng <code>java.text.Normalizer</code> để tra cứu tên nhân viên trong DB chính xác kể cả khi gõ không dấu.</li>
+</ul>
+<ol>
+<li><strong>Hỏi:</strong> <em>Nếu 2 người cùng nhập trùng số điện thoại Khách hàng hoặc trùng Mã SKU Sản phẩm thì code xử lý thế nào?</em></li>
+</ol>
+<ul>
+<li class="sub-li"><strong>Đáp:</strong> Ở tầng Service đều kiểm tra trước khi <code>save()</code> (VD: <code>existsByPhoneAndStudioId</code>, <code>existsByStudioIdAndSkuIgnoreCase</code>, <code>existsByStudioIdAndEmployeeCodeIgnoreCase</code>) để ném <code>BadRequestException</code> báo lỗi thân thiện lên giao diện; đồng thời dưới Database PostgreSQL cũng có sẵn ràng buộc <code>UNIQUE</code> (<code>uq_studio_employees_code</code>, <code>sku</code> theo <code>studio_id</code>) để chặn tuyệt đối 100% trường hợp ghi trùng song song.</li>
+</ul>
+<ol>
+<li><strong>Hỏi:</strong> *Tại sao trong <code>StudioEmployeeController</code> hoặc <code>CustomerController</code> mọi hàm đều gọi <code>StudioContext.currentStudioId()</code>?*</li>
+</ol>
+<ul>
+<li class="sub-li"><strong>Đáp:</strong> Vì hệ thống thiết kế hỗ trợ đa chi nhánh (multi-studio). <code>StudioContext.currentStudioId()</code> lấy <code>studioId</code> từ JWT của người đang đăng nhập, đảm bảo chi nhánh nào chỉ xem, thêm, sửa và tìm kiếm dữ liệu của đúng chi nhánh đó.</li>
+</ul>
+<ol>
+<li><strong>Hỏi:</strong> *Cấu trúc <code>PageResponse</code> trả về khi tìm kiếm Khách hàng / Sản phẩm gồm những gì?*</li>
+</ol>
+<ul>
+<li class="sub-li"><strong>Đáp:</strong> Gồm mảng <code>content</code> (dữ liệu của trang hiện tại), <code>totalElements</code> (tổng số bản ghi khớp tìm kiếm), <code>totalPages</code> (tổng số trang), <code>page</code> và <code>size</code> để Frontend hiển thị phân trang chuẩn mà không bị quá tải khi dữ liệu lớn.</li>
+</ul>
+<ol>
+<li><strong>Hỏi:</strong> <em>Khi bấm Thêm nhân viên mới mà bỏ trống ô Mã nhân viên thì hệ thống xử lý sao?</em></li>
+</ol>
+<ul>
+<li class="sub-li"><strong>Đáp:</strong> Trong <code>StudioEmployeeService.create()</code>, nếu <code>employeeCode</code> rỗng thì hệ thống tự gọi <code>generateNextEmployeeCode()</code> quét mã lớn nhất hiện có trong studio (VD <code>NV-0105</code>) và tự tăng lên <code>NV-0106</code> rồi lưu vào DB.</li>
+</ul>
+<ol>
+<li><strong>Hỏi:</strong> *Biến <code>api</code> trong Frontend lấy token JWT ở đâu để gửi lên Backend?*</li>
+</ol>
+<ul>
+<li class="sub-li"><strong>Đáp:</strong> Trong <code>frontend/src/lib/api.ts</code>, em cấu hình <code>axios.interceptors.request</code> tự động đọc <code>fitos_access_token</code> từ <code>sessionStorage</code> gắn vào header <code>Authorization: Bearer &lt;token&gt;</code> cho mọi request, nên từng tab trình duyệt đăng nhập tài khoản khác nhau không bị đụng nhau.</li>
+</ul>
+<hr />
+<h2 id="phần-5-checklist-trước-khi-ngồi-vào-bàn-chấm-gói-50">Phần 5. Checklist Trước Khi Ngồi Vào Bàn Chấm Gói 50%</h2>
+<ol>
+<li>Mở sẵn Web: <code>http://localhost:3000</code> (đăng nhập sẵn <code>manager.demo@example.com</code> vào <code>/dashboard/customers</code>, <code>/dashboard/staff</code>, <code>/dashboard/retail</code>).</li>
+<li>Mở sẵn IDE 6 file trong Phần 1 (<code>customers/page.tsx</code>, <code>CustomerController.java</code>, <code>staff/page.tsx</code>, <code>StudioEmployeeController.java</code>, <code>retail/page.tsx</code>, <code>ProductController.java</code>).</li>
+<li>Nói rõ với cô ngay từ đầu: <em>&quot;Em xin đăng ký Gói 50%, phần việc của em phụ trách 3 thực thể Khách hàng, Nhân viên và Sản phẩm với đầy đủ Thêm, Sửa, Ngưng/Xóa, Tìm kiếm ạ.&quot;</em></li>
+</ol>
+    </main>
+  </div>
+
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+    mermaid.initialize({ startOnLoad: true, theme: 'neutral' });
+  </script>
+  <script>
+    function copyCode(btn) {
+      const code = btn.closest('.code-box').querySelector('pre').innerText;
+      navigator.clipboard.writeText(code).then(() => {
+        const prev = btn.textContent;
+        btn.textContent = 'Đã copy ✓';
+        setTimeout(() => btn.textContent = prev, 1500);
+      });
+    }
+    function filterToc(query) {
+      const q = query.trim().toLowerCase();
+      document.querySelectorAll('.toc-link').forEach((el) => {
+        el.style.display = !q || el.textContent.toLowerCase().includes(q) ? 'block' : 'none';
+      });
+    }
+    document.querySelectorAll('.toc-link').forEach((a) => {
+      a.addEventListener('click', () => {
+        document.querySelector('.sidebar').classList.remove('open');
+      });
+    });
+  </script>
+</body>
+</html>

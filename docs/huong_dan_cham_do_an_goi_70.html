@@ -1,0 +1,959 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cẩm Nang Toàn Tập FITOS — Bảo Vệ Đồ Án & Gói 70%</title>
+  <style>
+    :root {
+      --bg: #F5F5F0;
+      --surface: #FFFFFF;
+      --dark: #171A16;
+      --lime: #D7FF3F;
+      --olive: #526B00;
+      --border: #DADCD3;
+      --text: #111310;
+      --muted: #5E625A;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 290px minmax(0, 1fr);
+      min-height: 100vh;
+    }
+    .sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      background: var(--dark);
+      color: #ECEDE6;
+      padding: 20px 16px;
+      border-right: 1px solid rgba(255,255,255,0.1);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid rgba(255,255,255,0.12);
+      margin-bottom: 14px;
+    }
+    .brand-badge {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: var(--lime);
+      color: var(--dark);
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .brand-title { font-weight: 800; font-size: 15px; line-height: 1.2; }
+    .brand-sub { font-size: 11px; color: #A8ADA2; }
+    .search-box {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(255,255,255,0.08);
+      color: #fff;
+      font-size: 13px;
+      margin-bottom: 12px;
+    }
+    .search-box::placeholder { color: #A8ADA2; }
+    .print-btn {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: none;
+      background: var(--lime);
+      color: var(--dark);
+      font-weight: 800;
+      font-size: 12px;
+      cursor: pointer;
+      margin-bottom: 14px;
+    }
+    .print-btn:hover { filter: brightness(0.94); }
+    .toc-nav { display: flex; flex-direction: column; gap: 3px; }
+    .toc-link {
+      color: #C7CBC0;
+      text-decoration: none;
+      font-size: 12.5px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      line-height: 1.35;
+      transition: background 0.15s, color 0.15s;
+    }
+    .toc-link:hover { background: rgba(255,255,255,0.08); color: #fff; }
+    .toc-l2 { font-weight: 700; color: #ECEDE6; margin-top: 6px; }
+    .toc-l3 { padding-left: 18px; font-size: 12px; color: #A8ADA2; }
+
+    .content-wrap {
+      padding: 32px 40px 72px;
+      max-width: 1060px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    .mobile-bar {
+      display: none;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: var(--dark);
+      color: #fff;
+      padding: 10px 16px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .mobile-btn {
+      background: var(--lime);
+      color: var(--dark);
+      border: none;
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-weight: 800;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    h1 {
+      font-size: 30px;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      margin: 0 0 18px;
+      padding-bottom: 14px;
+      border-bottom: 3px solid var(--dark);
+    }
+    h2 {
+      font-size: 22px;
+      font-weight: 800;
+      margin: 34px 0 12px;
+      padding: 10px 14px;
+      background: var(--dark);
+      color: var(--lime);
+      border-radius: 10px;
+      scroll-margin-top: 20px;
+    }
+    h3 {
+      font-size: 17px;
+      font-weight: 800;
+      margin: 24px 0 10px;
+      color: var(--olive);
+      border-left: 4px solid var(--lime);
+      padding-left: 10px;
+      scroll-margin-top: 20px;
+    }
+    h4 { font-size: 15px; font-weight: 700; margin: 18px 0 8px; }
+    p { margin: 10px 0; }
+    ul, ol { margin: 10px 0 14px; padding-left: 22px; }
+    li { margin: 5px 0; }
+    li.sub-li { margin-left: 18px; list-style-type: circle; }
+    hr { border: none; border-top: 1px solid var(--border); margin: 28px 0; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.88em;
+      background: #EAECE4;
+      color: #1A2400;
+      padding: 2px 5px;
+      border-radius: 5px;
+    }
+    .file-ref {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.85em;
+      background: #F1F6DE;
+      color: #3F5200;
+      border: 1px solid #C8D994;
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-weight: 600;
+    }
+    .math-inline {
+      font-family: Georgia, "Times New Roman", serif;
+      font-style: italic;
+      background: #F9FAF6;
+      padding: 1px 4px;
+      border-radius: 4px;
+    }
+    .math-block {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 16px;
+      text-align: center;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin: 12px 0;
+      font-weight: 600;
+    }
+    .alert {
+      border-radius: 12px;
+      padding: 14px 18px;
+      margin: 16px 0;
+      border-left: 5px solid;
+      background: #fff;
+    }
+    .alert-important { border-color: #B45309; background: #FFFBEB; }
+    .alert-tip { border-color: var(--olive); background: #F3F9E1; }
+    .alert-note { border-color: #2563EB; background: #EFF6FF; }
+    .alert-title { font-weight: 800; font-size: 12px; letter-spacing: 0.06em; margin-bottom: 4px; }
+
+    .table-wrap {
+      overflow-x: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin: 14px 0 20px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    th {
+      background: #ECEDE6;
+      color: var(--dark);
+      font-weight: 800;
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 2px solid var(--border);
+    }
+    td {
+      padding: 9px 12px;
+      border-bottom: 1px solid #EDEEE8;
+      vertical-align: top;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:nth-child(even) td { background: #FAFBF8; }
+
+    .code-box {
+      background: #141713;
+      color: #ECEDE6;
+      border-radius: 12px;
+      overflow: hidden;
+      margin: 14px 0 18px;
+      border: 1px solid #2B3029;
+    }
+    .code-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #1E221C;
+      padding: 7px 14px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--lime);
+      letter-spacing: 0.06em;
+    }
+    .copy-btn {
+      background: rgba(255,255,255,0.12);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .copy-btn:hover { background: var(--lime); color: var(--dark); }
+    pre {
+      margin: 0;
+      padding: 14px 16px;
+      overflow-x: auto;
+      font-size: 12.5px;
+      line-height: 1.55;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    pre code { background: none; color: inherit; padding: 0; font-size: inherit; }
+
+    .mermaid-wrap {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin: 16px 0;
+      overflow-x: auto;
+      text-align: center;
+    }
+    mark.hl { background: #D7FF3F; color: #111310; padding: 0 2px; border-radius: 3px; }
+
+    @media (max-width: 960px) {
+      .layout { grid-template-columns: 1fr; }
+      .mobile-bar { display: flex; }
+      .sidebar {
+        display: none;
+        position: fixed;
+        inset: 48px 0 0 0;
+        height: auto;
+        z-index: 40;
+      }
+      .sidebar.open { display: block; }
+      .content-wrap { padding: 20px 16px 56px; }
+    }
+    @media print {
+      .sidebar, .mobile-bar, .copy-btn { display: none !important; }
+      .layout { display: block; }
+      .content-wrap { max-width: 100%; padding: 0; }
+      body { background: #fff; }
+      h2 { break-after: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="mobile-bar">
+    <strong>FITOS — Cẩm Nang Gói 70%</strong>
+    <button class="mobile-btn" onclick="document.querySelector('.sidebar').classList.toggle('open')">Mục lục</button>
+  </div>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-badge">F</div>
+        <div>
+          <div class="brand-title">FITOS Docs</div>
+          <div class="brand-sub">Cẩm nang Bảo vệ &amp; Gói 70%</div>
+        </div>
+      </div>
+      <input id="doc-search" class="search-box" type="search" placeholder="Tìm nhanh (VD: VIP, Excel, OR, PT)..." oninput="filterToc(this.value)" />
+      <button type="button" class="print-btn" onclick="window.print()">In / Lưu ra file PDF</button>
+      <nav class="toc-nav" id="toc-nav">
+        <a href="#mục-lục-nhanh" class="toc-link toc-l2">Mục Lục Nhanh</a>
+<a href="#phần-1-tổng-quan-hệ-sinh-thái-kiến-trúc-phần-mềm-toàn-dự-án" class="toc-link toc-l2">Phần 1. Tổng Quan Hệ Sinh Thái &amp; Kiến Trúc Phần Mềm Toàn Dự Án</a>
+<a href="#11-hạ-tầng-8-containers-trong-docker-composeymlfileusersdangkhoafitosdocker-composeyml" class="toc-link toc-l3">1.1. Hạ tầng 8 Containers trong [docker-compose.yml](file:///Users/dangkhoa/FITOS/docker-compose.yml)</a>
+<a href="#12-kiến-trúc-phần-mềm-3-lớp-3-tier-layered-architecture-chuẩn-yêu-cầu-số-2-của-cô" class="toc-link toc-l3">1.2. Kiến trúc Phần mềm 3 Lớp (3-Tier / Layered Architecture) chuẩn yêu cầu số 2 của Cô</a>
+<a href="#phần-2-toàn-bộ-cơ-sở-dữ-liệu-postgresql-42-bảng-logic-ràng-buộc" class="toc-link toc-l2">Phần 2. Toàn Bộ Cơ Sở Dữ Liệu PostgreSQL (42 Bảng &amp; Logic Ràng Buộc)</a>
+<a href="#21-sơ-đồ-thực-thể-kết-hợp-erd-cốt-lõi-cô-chắc-chắn-sẽ-hỏi" class="toc-link toc-l3">2.1. Sơ đồ Thực thể Kết hợp (ERD Cốt lõi Cô Chắc Chắn Sẽ Hỏi)</a>
+<a href="#22-từ-điển-đầy-đủ-42-bảng-nghiệp-vụ-chia-theo-6-nhóm-để-dễ-nhớ" class="toc-link toc-l3">2.2. Từ điển Đầy đủ 42 Bảng Nghiệp vụ (Chia theo 6 Nhóm để dễ nhớ)</a>
+<a href="#phần-3-phân-quyền-5-vai-trò-rbac-cô-lập-phiên-theo-tab" class="toc-link toc-l2">Phần 3. Phân Quyền 5 Vai Trò (RBAC) &amp; Cô Lập Phiên Theo Tab</a>
+<a href="#phần-4-giải-phẫu-chi-tiết-toàn-bộ-11-phân-hệ-nghiệp-vụ" class="toc-link toc-l2">Phần 4. Giải Phẫu Chi Tiết Toàn Bộ 11 Phân Hệ Nghiệp Vụ</a>
+<a href="#phân-hệ-1-xác-thực-jwt-redis-blacklist-quản-trị-tài-khoản" class="toc-link toc-l3">Phân hệ 1: Xác thực JWT, Redis Blacklist &amp; Quản trị Tài khoản</a>
+<a href="#phân-hệ-2-crm-quản-lý-khách-tiềm-năng-leads-chuyển-đổi-hội-viên" class="toc-link toc-l3">Phân hệ 2: CRM — Quản lý Khách Tiềm Năng (`Leads`) &amp; Chuyển đổi Hội viên</a>
+<a href="#phân-hệ-3-gói-dịch-vụ-plans-bán-gói-vòng-đời-thẻ-hội-viên-memberships" class="toc-link toc-l3">Phân hệ 3: Gói Dịch vụ (`Plans`), Bán Gói &amp; Vòng đời Thẻ Hội viên (`Memberships`)</a>
+<a href="#phân-hệ-4-hồ-sơ-khách-hàng-360-cơ-chế-tích-lũy-hạng-vip-tự-động" class="toc-link toc-l3">Phân hệ 4: Hồ sơ Khách hàng 360° &amp; Cơ chế Tích lũy Hạng VIP Tự động</a>
+<a href="#phân-hệ-5-hàng-hóa-giá-vat-nhà-cung-cấp-phiếu-nhập-hàng-pnhctpnh-đọcghi-excel" class="toc-link toc-l3">Phân hệ 5: Hàng hóa, Giá VAT, Nhà cung cấp, Phiếu nhập hàng (`PNH–CTPNH`) &amp; Đọc/Ghi Excel</a>
+<a href="#phân-hệ-6-cửa-hàng-khách-hàng-kiểu-shopee-pos-tại-quầy-nhân-viên-xác-nhận-đơn-bằng-mã-nv-riêng" class="toc-link toc-l3">Phân hệ 6: Cửa hàng Khách hàng kiểu Shopee (`/`), POS tại quầy &amp; Nhân viên Xác nhận Đơn bằng Mã NV riêng</a>
+<a href="#phân-hệ-7-đầy-đủ-3-loại-khuyến-mãi-promotions-mainsub-form-khuyến-mãi" class="toc-link toc-l3">Phân hệ 7: Đầy đủ 3 Loại Khuyến mãi (`Promotions`) &amp; Main–Sub Form Khuyến mãi</a>
+<a href="#phân-hệ-8-hóa-đơn-hdcthd-trả-hàng-hoàn-kho-tìm-kiếm-nâng-cao-or-and-xuất-pdf" class="toc-link toc-l3">Phân hệ 8: Hóa đơn (`HD–CTHD`), Trả hàng hoàn kho, Tìm kiếm nâng cao (`OR` / `AND`) &amp; Xuất PDF</a>
+<a href="#phân-hệ-9-vận-hành-phòng-tập-lịch-lớp-đặt-chỗ-concurrency-bookings-check-in-pt-1-1" class="toc-link toc-l3">Phân hệ 9: Vận hành Phòng tập — Lịch lớp, Đặt chỗ Concurrency (`Bookings`), Check-in &amp; PT 1-1</a>
+<a href="#phân-hệ-10-giáo-án-tập-luyện-workout-builder-nhật-ký-tập-biểu-đồ-tiến-độ-kỷ-lục-prs" class="toc-link toc-l3">Phân hệ 10: Giáo án Tập luyện (`Workout Builder`), Nhật ký Tập &amp; Biểu đồ Tiến độ / Kỷ lục PRs</a>
+<a href="#phân-hệ-11-hệ-thống-4-microservices-ai-báo-cáo-thống-kê-đa-chiều" class="toc-link toc-l3">Phân hệ 11: Hệ thống 4 Microservices AI &amp; Báo cáo Thống kê Đa chiều</a>
+<a href="#phần-5-bản-đồ-tra-cứu-nhanh-code-mở-đúng-file-trong-3-giây-khi-vấn-đáp" class="toc-link toc-l2">Phần 5. Bản Đồ Tra Cứu Nhanh Code (Mở Đúng File Trong 3 Giây Khi Vấn Đáp)</a>
+<a href="#phần-6-bảng-đối-chiếu-1111-điều-kiện-chấm-kịch-bản-demo-b1" class="toc-link toc-l2">Phần 6. Bảng Đối Chiếu 11/11 Điều Kiện Chấm &amp; Kịch Bản Demo B1</a>
+<a href="#61-checklist-11-yêu-cầu-bắt-buộc-sai-1-yêu-cầu-trừ-1-điểm" class="toc-link toc-l3">6.1. Checklist 11 Yêu cầu bắt buộc (&quot;Sai 1 yêu cầu trừ 1 điểm&quot;)</a>
+<a href="#62-kịch-bản-chạy-demo-b1-chuẩn-bị-3-tab-trình-duyệt" class="toc-link toc-l3">6.2. Kịch bản Chạy Demo B1 (Chuẩn bị 3 Tab Trình duyệt)</a>
+<a href="#phần-7-bộ-16-câu-hỏi-vấn-đáp-thực-chiến-trải-đều-toàn-dự-án-gói-70" class="toc-link toc-l2">Phần 7. Bộ 16 Câu Hỏi Vấn Đáp Thực Chiến Trải Đều Toàn Dự Án (Gói 70%)</a>
+<a href="#phần-8-hướng-dẫn-thực-hành-gõ-live-hàm-thống-kê-backend-ăn-chắc-gói-70" class="toc-link toc-l2">Phần 8. Hướng Dẫn Thực Hành Gõ Live Hàm Thống Kê Backend (Ăn Chắc Gói 70%)</a>
+<a href="#mẫu-1-đề-tủ-số-1-thống-kê-top-10-sản-phẩm-có-doanh-thu-cao-nhất-theo-4-quý-của-năm-year" class="toc-link toc-l3">Mẫu 1 (Đề tủ số 1): Thống kê Top 10 sản phẩm có doanh thu cao nhất theo 4 Quý của năm `year`</a>
+<a href="#mẫu-2-đề-tủ-số-2-thống-kê-tổng-tiền-bán-hàng-của-từng-nhân-viên-theo-quý-hoặc-tháng-trong-năm-year" class="toc-link toc-l3">Mẫu 2 (Đề tủ số 2): Thống kê Tổng tiền bán hàng của từng Nhân viên theo Quý (hoặc Tháng) trong năm `year`</a>
+<a href="#mẫu-3-đề-tủ-số-3-thống-kê-tổng-thu-tổng-chi-lợi-nhuận-theo-12-tháng-hoặc-3-năm-gần-nhất" class="toc-link toc-l3">Mẫu 3 (Đề tủ số 3): Thống kê Tổng Thu – Tổng Chi – Lợi nhuận theo 12 Tháng (hoặc 3 Năm gần nhất)</a>
+<a href="#mẫu-4-đề-biến-tấu-cô-hay-thử-thách-tư-duy-thống-kê-số-hóa-đơn-tổng-tiền-theo-từng-phương-thức-thanh-toán-hoặc-theo-từng-loại-khuyến-mãi-trong-khoảng-ngày-fromto" class="toc-link toc-l3">Mẫu 4 (Đề biến tấu cô hay thử thách tư duy): Thống kê Số hóa đơn &amp; Tổng tiền theo từng Phương thức Thanh toán hoặc theo từng Loại Khuyến mãi trong khoảng ngày `from..to`</a>
+<a href="#lời-khuyên-cuối-cùng-trước-khi-lên-chấm-gói-70" class="toc-link toc-l2">Lời Khuyên Cuối Cùng Trước Khi Lên Chấm Gói 70%</a>
+      </nav>
+    </aside>
+    <main class="content-wrap" id="main-content">
+      <h1 id="cẩm-nang-toàn-tập-dự-án-fitos-chiến-lược-ăn-trọn-gói-70">Cẩm Nang Toàn Tập Dự Án FITOS &amp; Chiến Lược Ăn Trọn Gói 70%</h1>
+<div class="alert alert-important"><div class="alert-title">QUAN TRỌNG</div><div class="alert-body"><strong>Quy tắc sống còn khi chọn Gói 70%:</strong><br/>- <strong>Công thức điểm Giữa Kỳ / Đồ án:</strong> <span class="math-inline">Điểm = 1 (Seminar) + (1 ~ 2) (Quá trình) + Gói điểm cá nhân</span> (tối đa 12 điểm).<br/>- <strong>Điều kiện đạt Gói 70%:</strong> <strong>(1)</strong> Nắm vững và giải thích được luồng hoạt động, kiến trúc &amp; database của <strong><span class="math-inline">≥ 70\%</span> toàn bộ đồ án</strong> (không chỉ phần mình làm) + <strong>(2)</strong> Tự tay <strong>gõ code lại được 1 hàm Thống kê ở Backend</strong> ngay trên máy trước mặt cô.<br/>- <strong>Cảnh báo Gói Phạt:</strong> Đăng ký Gói 70% nhưng hỏi sang phân hệ khác không biết hoặc không gõ lại được hàm thống kê sẽ bị chuyển sang <strong>Gói Phạt (0đ quá trình)</strong>. Tài liệu này tổng hợp <strong>100% toàn bộ nội dung dự án FITOS</strong> để bạn làm chủ mọi câu hỏi.</div></div>
+<hr />
+<h2 id="mục-lục-nhanh">Mục Lục Nhanh</h2>
+<ol>
+<li><strong>Phần 1:</strong> Tổng quan Hệ sinh thái Kỹ thuật &amp; Kiến trúc 3 Lớp + 8 Docker Containers</li>
+<li><strong>Phần 2:</strong> Toàn bộ Cơ sở dữ liệu PostgreSQL (42 Bảng chia theo 6 Nhóm + Sơ đồ ERD + Bẫy logic cô hay hỏi)</li>
+<li><strong>Phần 3:</strong> Hệ thống Phân quyền 5 Vai trò (RBAC), Tách biệt Cổng đăng nhập &amp; Cô lập Session theo Tab</li>
+<li><strong>Phần 4:</strong> Giải phẫu Chi tiết <strong>TOÀN BỘ 11 Phân hệ Nghiệp vụ</strong> trong dự án (FE <span class="math-inline">→</span> Controller <span class="math-inline">→</span> Service <span class="math-inline">→</span> DB)</li>
+<li><strong>Phần 5:</strong> Bản đồ Tra cứu Nhanh Code (Cheat-sheet mở đúng file trong 3 giây khi cô hỏi)</li>
+<li><strong>Phần 6:</strong> Bảng Đối chiếu 11/11 Điều kiện Chấm Đồ Án (&quot;Sai 1 yêu cầu trừ 1 điểm&quot;) &amp; Kịch bản Demo B1</li>
+<li><strong>Phần 7:</strong> Bộ <strong>16 Câu Hỏi Vấn Đáp Thực Chiến</strong> trải đều toàn dự án</li>
+<li><strong>Phần 8:</strong> Hướng dẫn Từng Bước <strong>Gõ Live 4 Mẫu Hàm Thống Kê Backend</strong> (Ăn chắc phần thi code Gói 70%)</li>
+</ol>
+<hr />
+<h2 id="phần-1-tổng-quan-hệ-sinh-thái-kiến-trúc-phần-mềm-toàn-dự-án">Phần 1. Tổng Quan Hệ Sinh Thái &amp; Kiến Trúc Phần Mềm Toàn Dự Án</h2>
+<p><strong>FITOS (Fitness Studio Operating System)</strong> là nền tảng quản trị phòng tập Gym/Fitness kết hợp Thương mại điện tử (Bán lẻ thực phẩm bổ sung, phụ kiện, gói tập, POS tại quầy) và Huấn luyện viên AI thông minh.</p>
+<h3 id="11-hạ-tầng-8-containers-trong-docker-composeymlfileusersdangkhoafitosdocker-composeyml">1.1. Hạ tầng 8 Containers trong <span class="file-ref" title="file:///Users/dangkhoa/FITOS/docker-compose.yml">docker-compose.yml</span></h3>
+<div class="table-wrap"><table><thead><tr><th>STT</th><th>Service / Container</th><th>Công nghệ sử dụng</th><th>Cổng (Port)</th><th>Vai trò chính trong hệ thống</th></tr></thead><tbody><tr><td>1</td><td><code>fitos-frontend</code></td><td>Next.js 14 (App Router), React 18, TypeScript, TailwindCSS, Axios</td><td><code>3000</code></td><td>Giao diện Trang Khách hàng hợp nhất (<code>/</code>) &amp; Cổng Quản lý Studio (<code>/dashboard/*</code>)</td></tr><tr><td>2</td><td><code>fitos-backend</code></td><td>Java 21, Spring Boot 3.2.5, Spring Security, JPA/Hibernate, JdbcTemplate, Flyway, Apache POI, PDFBox</td><td><code>8080</code></td><td>Trái tim xử lý toàn bộ nghiệp vụ, phân quyền JWT, giao dịch kho/tiền, xuất nhập Excel &amp; PDF</td></tr><tr><td>3</td><td><code>fitos-postgres</code></td><td>PostgreSQL 16 Alpine</td><td><code>5432</code></td><td>Hệ quản trị CSDL quan hệ chính (42 bảng nghiệp vụ + 1 bảng lịch sử Flyway, đa chi nhánh <code>studio_id</code>)</td></tr><tr><td>4</td><td><code>fitos-redis</code></td><td>Redis 7 Alpine (<code>appendonly yes</code>)</td><td><code>6379</code></td><td>Lưu danh sách thu hồi JWT (<code>Token Blacklist</code>) khi người dùng đăng xuất hoặc đổi phiên</td></tr><tr><td>5</td><td><code>fitos-ai-crm</code></td><td>Python 3.11, FastAPI (<span class="file-ref" title="file:///Users/dangkhoa/FITOS/ai-crm/main.py">ai-crm/main.py</span>)</td><td><code>8001</code></td><td>AI chấm điểm khách tiềm năng (<em>Lead Scoring</em> 0–100) &amp; gợi ý kịch bản tư vấn chốt sale</td></tr><tr><td>6</td><td><code>fitos-ai-commerce</code></td><td>Python 3.11, FastAPI (<span class="file-ref" title="file:///Users/dangkhoa/FITOS/ai-commerce/main.py">ai-commerce/main.py</span>)</td><td><code>8002</code></td><td>AI dự báo rủi ro không gia hạn gói tập (<em>Renewal Risk</em>) &amp; gợi ý bán chéo (<em>Upsell</em>)</td></tr><tr><td>7</td><td><code>fitos-ai-operations</code></td><td>Python 3.11, FastAPI (<span class="file-ref" title="file:///Users/dangkhoa/FITOS/ai-operations/main.py">ai-operations/main.py</span>)</td><td><code>8003</code></td><td>AI dự đoán tỷ lệ hội viên đặt lớp nhưng vắng mặt (<em>No-Show Risk</em>) &amp; tối ưu lịch mở lớp</td></tr><tr><td>8</td><td><code>fitos-ai-workout</code></td><td>Python 3.11, FastAPI (<span class="file-ref" title="file:///Users/dangkhoa/FITOS/ai-workout/main.py">ai-workout/main.py</span>)</td><td><code>8004</code></td><td>AI Coach tư vấn bài tập, kiểm duyệt an toàn chấn thương (<code>safety_filter.py</code>) &amp; đề xuất giáo án</td></tr></tbody></table></div>
+<h3 id="12-kiến-trúc-phần-mềm-3-lớp-3-tier-layered-architecture-chuẩn-yêu-cầu-số-2-của-cô">1.2. Kiến trúc Phần mềm 3 Lớp (3-Tier / Layered Architecture) chuẩn yêu cầu số 2 của Cô</h3>
+<div class="mermaid-wrap"><div class="mermaid">flowchart TD
+    subgraph FE[&quot;Tầng Giao Diện (Presentation UI - Next.js :3000)&quot;]
+        StoreUI[&quot;Trang Khách Hàng (/)\n7 Tab: Mua sắm Shopee-style, Đặt lịch,\nNhật ký tập, Tiến độ, AI Coach, Gói &amp; HĐ, Hồ sơ VIP&quot;]
+        StaffUI[&quot;Cổng Quản Lý Studio (/dashboard/*)\nAdmin · Quản lý · Lễ tân · HLV&quot;]
+    end
+
+    subgraph BE[&quot;Tầng Backend Spring Boot (:8080) — Kiến Trúc 3 Lớp Rõ Ràng&quot;]
+        L1[&quot;Lớp 1: Controller (@RestController)\nNhận HTTP JSON, kiểm tra @PreAuthorize RBAC &amp; @Valid DTO&quot;]
+        L2[&quot;Lớp 2: Service (@Service @Transactional)\nXử lý toàn bộ logic nghiệp vụ, tính tiền/KM/VAT tại server,\nkhóa PESSIMISTIC_WRITE chống âm kho &amp; trùng chỗ&quot;]
+        L3[&quot;Lớp 3: Data Access (JpaRepository &amp; JdbcTemplate)\nTruy vấn SQL chuẩn PreparedStatement chống SQL Injection&quot;]
+    end
+
+    subgraph DATA[&quot;Tầng Dữ Liệu &amp; Dịch Vụ Phụ Trợ&quot;]
+        PG[(&quot;PostgreSQL 16 (:5432)\n42 Bảng chuẩn hóa 3NF&quot;)]
+        RD[(&quot;Redis 7 (:6379)\nJWT Blacklist&quot;)]
+        AI[&quot;4 FastAPI AI Services\n(:8001, :8002, :8003, :8004)&quot;]
+    end
+
+    StoreUI --&gt;|REST + JWT| L1
+    StaffUI --&gt;|REST + JWT| L1
+    L1 --&gt; L2
+    L2 --&gt; L3
+    L2 --&gt;|Token Revocation| RD
+    L2 --&gt;|HTTP + Fallback an toàn| AI
+    L3 --&gt; PG</div></div>
+<hr />
+<h2 id="phần-2-toàn-bộ-cơ-sở-dữ-liệu-postgresql-42-bảng-logic-ràng-buộc">Phần 2. Toàn Bộ Cơ Sở Dữ Liệu PostgreSQL (42 Bảng &amp; Logic Ràng Buộc)</h2>
+<p>Hệ thống quản lý schema bằng <strong>37 file Flyway Migration</strong> (<code>V0__studios.sql</code> <span class="math-inline">→</span> <code>V6_8__multi_year_quarterly_analytics_seed.sql</code>) trong <code>backend/src/main/resources/db/migration/</code>.</p>
+<h3 id="21-sơ-đồ-thực-thể-kết-hợp-erd-cốt-lõi-cô-chắc-chắn-sẽ-hỏi">2.1. Sơ đồ Thực thể Kết hợp (ERD Cốt lõi Cô Chắc Chắn Sẽ Hỏi)</h3>
+<div class="mermaid-wrap"><div class="mermaid">erDiagram
+    STUDIOS ||--o{ USERS : &quot;thuộc chi nhánh&quot;
+    STUDIOS ||--o{ STUDIO_EMPLOYEES : &quot;cấp Mã NV riêng&quot;
+    STUDIOS ||--o{ CUSTOMERS : &quot;quản lý&quot;
+    STUDIOS ||--o{ SUPPLIERS : &quot;hợp tác&quot;
+    STUDIOS ||--o{ PRODUCTS : &quot;kinh doanh&quot;
+    STUDIOS ||--o{ PROMOTIONS : &quot;áp dụng&quot;
+
+    USERS }o--o{ ROLES : &quot;user_roles / user_studio_roles&quot;
+    USERS |o--o| CUSTOMERS : &quot;liên kết tài khoản (tùy chọn)&quot;
+    LEADS |o--o| CUSTOMERS : &quot;chuyển đổi thành hội viên&quot;
+
+    CUSTOMERS ||--o{ ORDERS : &quot;đặt mua (1 KH - N HĐ)&quot;
+    STUDIO_EMPLOYEES ||--o{ ORDERS : &quot;xác nhận đơn (confirmed_employee_id)&quot;
+    PROMOTIONS |o--o{ ORDERS : &quot;áp mã giảm giá (promotion_id)&quot;
+    ORDERS ||--|{ ORDER_ITEMS : &quot;gồm các dòng CTHD&quot;
+    PRODUCTS ||--o{ ORDER_ITEMS : &quot;xuất bán (product_id)&quot;
+    SERVICE_PLANS ||--o{ ORDER_ITEMS : &quot;bán gói tập (plan_id)&quot;
+    ORDERS ||--o{ PAYMENTS : &quot;thanh toán&quot;
+
+    SUPPLIERS ||--o{ PURCHASE_RECEIPTS : &quot;cung cấp hàng (supplier_id)&quot;
+    USERS ||--o{ PURCHASE_RECEIPTS : &quot;phụ trách nhập (responsible_user_id)&quot;
+    PURCHASE_RECEIPTS ||--|{ PURCHASE_RECEIPT_ITEMS : &quot;gồm các dòng CTPNH&quot;
+    PRODUCTS ||--o{ PURCHASE_RECEIPT_ITEMS : &quot;nhập kho (product_id)&quot;
+    PRODUCTS ||--o{ INVENTORY_TRANSACTIONS : &quot;lịch sử biến động kho&quot;
+
+    CUSTOMERS ||--o{ MEMBERSHIPS : &quot;sở hữu thẻ hội viên&quot;
+    SERVICE_PLANS ||--o{ MEMBERSHIPS : &quot;theo gói dịch vụ&quot;
+    CUSTOMERS ||--o{ BOOKINGS : &quot;đặt chỗ lớp học&quot;
+    CLASS_SESSIONS ||--o{ BOOKINGS : &quot;ghi nhận sĩ số&quot;
+    CUSTOMERS ||--o{ WORKOUT_PLANS : &quot;theo giáo án&quot;
+    WORKOUT_PLANS ||--o{ WORKOUT_PLAN_EXERCISES : &quot;gồm bài tập&quot;
+    CUSTOMERS ||--o{ WORKOUT_SESSIONS : &quot;ghi nhật ký tập&quot;</div></div>
+<h3 id="22-từ-điển-đầy-đủ-42-bảng-nghiệp-vụ-chia-theo-6-nhóm-để-dễ-nhớ">2.2. Từ điển Đầy đủ 42 Bảng Nghiệp vụ (Chia theo 6 Nhóm để dễ nhớ)</h3>
+<ol>
+<li><strong>Nhóm Định danh, Chi nhánh &amp; Nhân sự (7 bảng):</strong></li>
+</ol>
+<ul>
+<li class="sub-li"><code>studios</code>: Chi nhánh phòng tập (<code>id</code>, <code>name</code>, <code>address</code>, <code>phone</code>). Mọi bảng nghiệp vụ đều có <code>studio_id</code> để cô lập dữ liệu đa chi nhánh.</li>
+<li class="sub-li"><code>users</code>: Tài khoản đăng nhập hệ thống (<code>email</code> unique, <code>password_hash</code> BCrypt, <code>full_name</code>, <code>is_active</code>, <code>employee_code</code>).</li>
+<li class="sub-li"><code>roles</code>, <code>user_roles</code>, <code>user_studio_roles</code>: Danh mục vai trò (<code>ROLE_ADMIN</code>, <code>ROLE_MANAGER</code>, <code>ROLE_RECEPTIONIST</code>, <code>ROLE_TRAINER</code>, <code>ROLE_MEMBER</code>) và phân quyền theo từng studio.</li>
+<li class="sub-li"><code>password_reset_tokens</code>: Token đặt lại mật khẩu có thời hạn.</li>
+<li class="sub-li"><code>studio_employees</code>: <strong>Danh bạ nhân viên thực tế làm việc tại Studio</strong> (<code>employee_code</code> dạng <code>NV-0101</code> unique theo studio, <code>full_name</code>, <code>normalized_name</code>, <code>position</code>, <code>phone</code>, <code>is_active</code>). Giải quyết bài toán quầy lễ tân xài chung 1 tài khoản <code>users</code> nhưng mỗi nhân viên có Mã NV riêng lưu DB.</li>
+<li class="sub-li"><code>audit_logs</code>: Nhật ký kiểm toán hành động nhạy cảm.</li>
+</ul>
+<ol>
+<li><strong>Nhóm CRM &amp; Khách hàng / Hội viên (4 bảng):</strong></li>
+</ol>
+<ul>
+<li class="sub-li"><code>leads</code>: Khách hàng tiềm năng (<code>full_name</code>, <code>phone</code>, <code>goal</code>, <code>source</code>, <code>status</code>: <code>NEW</code> <span class="math-inline">→</span> <code>CONTACTED</code> <span class="math-inline">→</span> <code>TRIAL</code> <span class="math-inline">→</span> <code>CONVERTED</code> / <code>LOST</code>, <code>assigned_to</code>).</li>
+<li class="sub-li"><code>lead_activities</code>: Lịch sử gọi điện, nhắn tin, hẹn tập thử của lễ tân với từng Lead.</li>
+<li class="sub-li"><code>customers</code>: <strong>Thực thể Khách hàng / Hội viên độc lập</strong> (<code>id</code>, <code>studio_id</code>, <code>user_id</code> nullable, <code>full_name</code>, <code>phone</code>, <code>email</code>, <code>fitness_goal</code>, <code>is_vip_manual</code>, <code>status</code>). **Tuyệt đối không chứa <code>order_id</code>!**</li>
+<li class="sub-li"><code>body_metrics</code>: Chỉ số cơ thể theo thời gian (cân nặng, chiều cao, % mỡ, BMI).</li>
+</ul>
+<ol>
+<li><strong>Nhóm Hàng hóa, Nhà cung cấp, Kho &amp; Phiếu nhập hàng (7 bảng):</strong></li>
+</ol>
+<ul>
+<li class="sub-li"><code>product_categories</code>: Danh mục hàng hóa (<em>Thực phẩm bổ sung</em>, <em>Nước uống</em>, <em>Dụng cụ tập luyện</em>, <em>Phụ kiện</em>).</li>
+<li class="sub-li"><code>products</code>: Sản phẩm (<code>sku</code> unique theo studio, <code>barcode</code>, <code>name</code>, <code>category_id</code>, <code>unit</code>, <code>cost_price</code>, <code>sell_price</code> đã gồm VAT, <code>vat_rate</code>, <code>stock_quantity</code> <code>CHECK &gt;= 0</code>, <code>low_stock_threshold</code>, <code>image_url</code>, <code>is_active</code>).</li>
+<li class="sub-li"><code>product_images</code>: Lưu trữ file ảnh sản phẩm upload lên server (<code>bytea</code> + <code>content_type</code>).</li>
+<li class="sub-li"><code>suppliers</code>: Nhà cung cấp (<code>code</code> dạng <code>NCC-NUTRI-01</code>, <code>name</code>, <code>contact_person</code>, <code>phone</code>, <code>tax_code</code>, <code>address</code>, <code>is_active</code>).</li>
+<li class="sub-li"><code>purchase_receipts</code> (<strong>PNH — Main</strong>): Phiếu nhập hàng (<code>receipt_no</code> unique, <code>supplier_id</code>, <code>supplier_name</code>, <code>responsible_user_id</code>, <code>status</code>: <code>DRAFT</code> / <code>CONFIRMED</code>, <code>total_amount</code>, <code>confirmed_at</code>).</li>
+<li class="sub-li"><code>purchase_receipt_items</code> (<strong>CTPNH — Sub</strong>): Chi tiết dòng hàng nhập (<code>receipt_id</code>, <code>product_id</code>, <code>quantity</code>, <code>unit_cost</code>, <code>line_total</code>).</li>
+<li class="sub-li"><code>inventory_transactions</code>: Sổ cái xuất–nhập–tồn (<code>SALE_OUT</code>, <code>STOCK_IN</code>, <code>ADJUSTMENT</code>, <code>RETURN_IN</code>, <code>CANCEL_RETURN</code>, lưu rõ <code>stock_before</code>, <code>quantity_delta</code>, <code>stock_after</code>, <code>order_id</code>).</li>
+</ul>
+<ol>
+<li><strong>Nhóm Khuyến mãi, Đơn hàng / Hóa đơn &amp; Thanh toán (5 bảng):</strong></li>
+</ol>
+<ul>
+<li class="sub-li"><code>promotions</code>: Chương trình khuyến mãi (<code>code</code> unique, <code>promo_type</code>: <code>PERCENT</code> | <code>FIXED</code> | <code>STEP_AMOUNT</code>, <code>discount_value</code>, <code>step_amount</code>, <code>min_order_amount</code>, <code>min_quantity</code>, <code>max_discount_amount</code>, <code>vip_only</code>, <code>auto_apply</code>, <code>usage_limit</code>, <code>used_count</code>, <code>valid_from</code>, <code>valid_until</code>).</li>
+<li class="sub-li"><code>orders</code> (<strong>HĐ — Main</strong>): Đơn hàng / Hóa đơn chung cho cả bán lẻ (<code>RETAIL</code>), bán gói tập (<code>PLAN_SALE</code>) và đơn trả hàng (<code>RETAIL_RETURN</code>, trỏ về đơn gốc qua <code>parent_order_id</code>). Chứa <code>customer_id</code>, <code>order_reference</code>, <code>status</code> (<code>PENDING</code>, <code>PAID</code>, <code>CANCELLED</code>, <code>REFUNDED</code>), <code>subtotal_amount</code> (giá trước giảm), <code>discount_amount</code>, <code>discount_code</code>, <code>promotion_id</code>, <code>tax_amount</code>, <code>total_amount</code> (giá sau giảm), <code>confirmed_employee_id</code>, <code>confirmed_by_code</code>, <code>confirmed_by_name</code>, <code>paid_at</code>.</li>
+<li class="sub-li"><code>order_items</code> (<strong>CTHD — Sub</strong>): Dòng chi tiết hóa đơn (<code>order_id</code>, <code>item_type</code>: <code>PRODUCT</code> | <code>PLAN</code> | <code>BOOKING</code>, <code>product_id</code>, <code>plan_id</code>, <code>session_id</code>, <code>quantity</code>, <code>unit_price</code>, <code>total_price</code>, <code>unit_cost</code>, <code>vat_rate</code>, <code>vat_amount</code>).</li>
+<li class="sub-li"><code>payments</code> &amp; <code>payment_events</code>: Giao dịch thanh toán (<code>CASH</code>, <code>CARD</code>, <code>BANK_TRANSFER</code>, <code>VNPAY</code>, <code>MOMO</code>, <code>transaction_ref</code>, <code>status</code>) và log webhook idempotency.</li>
+</ul>
+<ol>
+<li><strong>Nhóm Gói tập, Lịch lớp, Đặt chỗ &amp; PT 1-1 (9 bảng):</strong></li>
+</ol>
+<ul>
+<li class="sub-li"><code>service_plans</code>: Danh mục gói tập &amp; gói PT (<code>plan_type</code>: <code>MEMBERSHIP</code> | <code>PT_PACKAGE</code> | <code>CLASS_PASS</code>, <code>duration_days</code>, <code>session_count</code>, <code>price</code>).</li>
+<li class="sub-li"><code>memberships</code>: Hợp đồng thẻ hội viên đang hiệu lực (<code>customer_id</code>, <code>plan_id</code>, <code>start_date</code>, <code>end_date</code>, <code>status</code>: <code>ACTIVE</code> | <code>PAUSED</code> | <code>EXPIRED</code> | <code>CANCELLED</code>, <code>paused_at</code>, <code>pause_days_used</code>).</li>
+<li class="sub-li"><code>trainers</code> &amp; <code>trainer_assignments</code>: Hồ sơ Huấn luyện viên (<code>specialization</code>, <code>experience_years</code>) và phân công HLV.</li>
+<li class="sub-li"><code>classes</code> &amp; <code>class_sessions</code>: Lớp học mẫu (Yoga, HIIT, Boxing...) và từng buổi mở lớp cụ thể (<code>session_date</code>, <code>start_time</code>, <code>capacity</code>, <code>booked_count</code> <code>CHECK (booked_count &lt;= capacity)</code>).</li>
+<li class="sub-li"><code>bookings</code>: Lượt đặt chỗ lớp học (<code>customer_id</code>, <code>session_id</code>, <code>status</code>: <code>CONFIRMED</code> | <code>CANCELLED</code> | <code>ATTENDED</code> | <code>NO_SHOW</code>).</li>
+<li class="sub-li"><code>attendance</code>: Lịch sử quét check-in vào cửa phòng tập.</li>
+<li class="sub-li"><code>pt_packages</code> &amp; <code>pt_sessions</code>: Gói buổi tập PT 1-1 (<code>total_sessions</code>, <code>remaining_sessions</code>) và lịch từng buổi dạy PT (<code>completion_ref</code> unique chống trừ trùng buổi).</li>
+</ul>
+<ol>
+<li><strong>Nhóm Giáo án Tập luyện &amp; Trợ lý AI (8 bảng):</strong></li>
+</ol>
+<ul>
+<li class="sub-li"><code>exercises</code>: Thư viện bài tập chuẩn (nhóm cơ <code>muscle_group</code>, dụng cụ, độ khó, hướng dẫn form &amp; link video).</li>
+<li class="sub-li"><code>workout_plans</code> &amp; <code>workout_plan_exercises</code>: Giáo án thiết kế cho hội viên theo từng ngày trong tuần (<code>day_of_week</code>, <code>sets</code>, <code>reps</code>, <code>rest_seconds</code>, <code>target_rpe</code>).</li>
+<li class="sub-li"><code>workout_sessions</code> &amp; <code>workout_logs</code>: Buổi tự tập thực tế của hội viên và nhật ký mức tạ / số rep từng hiệp (dùng để tính chuỗi ngày tập <code>Streak</code> và kỷ lục cá nhân <code>PRs</code>).</li>
+<li class="sub-li"><code>ai_conversations</code>, <code>ai_messages</code>, <code>ai_recommendations</code>: Lịch sử hội thoại với HLV AI và các thẻ gợi ý thông minh đã lưu.</li>
+</ul>
+<hr />
+<h2 id="phần-3-phân-quyền-5-vai-trò-rbac-cô-lập-phiên-theo-tab">Phần 3. Phân Quyền 5 Vai Trò (RBAC) &amp; Cô Lập Phiên Theo Tab</h2>
+<p>Một điểm kỹ thuật rất đắt giá trong FITOS (được kiểm thử tự động trong <code>role_separation.spec.ts</code> và <code>tab_session.spec.ts</code>):</p>
+<ol>
+<li>**Lưu JWT trong <code>sessionStorage</code> thay vì <code>localStorage</code> (<span class="file-ref" title="file:///Users/dangkhoa/FITOS/frontend/src/context/AuthContext.tsx">AuthContext.tsx</span>):<strong> Giúp bạn mở </strong>Tab A đăng nhập Quản lý<strong>, </strong>Tab B đăng nhập Lễ tân<strong>, </strong>Tab C đăng nhập Khách hàng** trên cùng 1 trình duyệt mà không hề ghi đè phiên của nhau (cực tiện khi chạy Demo cho cô xem!).</li>
+<li>**Chặn đăng nhập nhầm cổng (<span class="file-ref" title="file:///Users/dangkhoa/FITOS/frontend/src/app/login/page.tsx">login/page.tsx</span>):*<em> Chọn tab </em>&quot;Quản Lý Studio&quot;* nhưng nhập tài khoản <code>MEMBER</code> sẽ bị chặn ngay với thông báo rõ ràng; <code>MEMBER</code> chỉ sử dụng Trang Khách Hàng hợp nhất (<code>/</code>).</li>
+<li><strong>Bảo vệ kép 2 đầu:</strong> Frontend chặn ở <span class="file-ref" title="file:///Users/dangkhoa/FITOS/frontend/src/lib/portalAccess.ts">portalAccess.ts</span> + <code>RoleGuard.tsx</code>, đồng thời Backend chặn cứng bằng <code>@PreAuthorize</code> trong <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/common/security/Roles.java">Roles.java</span>.</li>
+</ol>
+<div class="table-wrap"><table><thead><tr><th>Vai trò</th><th>Tài khoản Demo chuẩn</th><th>Trang chủ sau đăng nhập</th><th>Quyền hạn được phép</th></tr></thead><tbody><tr><td>**<code>ADMIN</code>**</td><td><code>admin@fitos.com</code><br/>*(MK lấy trong <code>.env</code> <code>FITOS_BOOTSTRAP_ADMIN_PASSWORD</code>)*</td><td><code>/dashboard/users</code></td><td><strong>Chỉ quản trị tài khoản &amp; phân quyền</strong> (tạo/sửa/khóa/xóa user, gán role). Không can thiệp bán hàng hay xem báo cáo kinh doanh.</td></tr><tr><td>**<code>MANAGER</code>**</td><td><code>manager.demo@example.com</code></td><td><code>/dashboard</code></td><td>Tổng quan KPI, Gói dịch vụ, Sản phẩm/NCC/Kho/Đọc-Ghi Excel, Phiếu nhập, Khuyến mãi, Xác nhận đơn online, Hóa đơn, Nhân sự &amp; Cấp Mã NV, Báo cáo &amp; Thống kê. <em>(Không mở màn hình thu ngân POS của Lễ tân)</em>.</td></tr><tr><td>**<code>RECEPTIONIST</code>**</td><td><code>reception.demo@example.com</code></td><td><code>/dashboard/leads</code></td><td>CRM Khách tiềm năng, Bán gói tập, <strong>Bán lẻ tại quầy (POS)</strong>, Xác nhận đơn đặt hàng online (nhập tên tự điền Mã NV), Lập phiếu nhập hàng, Tra cứu Hóa đơn, Lịch lớp, Đặt chỗ &amp; Check-in. <em>(Không sửa giá SP, không tạo mã KM, không xem Thống kê lợi nhuận)</em>.</td></tr><tr><td>**<code>TRAINER</code>**</td><td><code>sarah.mitchell@fitos.com</code></td><td><code>/dashboard/trainer</code></td><td>Xem lịch dạy trong ngày, điểm danh/hoàn thành buổi PT 1-1, Thiết kế giáo án tập luyện (<code>workout-builder</code>), xem hồ sơ thể lực học viên.</td></tr><tr><td>**<code>MEMBER</code> / Khách**</td><td><code>linh.demo@example.com</code> <em>(VIP)</em><br/><code>minh.demo@example.com</code></td><td><code>/</code> <em>(Trang Khách Hàng)</em></td><td>Mua sắm trực tuyến kiểu Shopee, áp voucher, tra cứu hạng VIP, xem lịch sử mua hàng, Đặt lịch lớp/PT, Ghi nhật ký tập, Xem biểu đồ tiến độ &amp; PR, Chat với HLV AI Coach.</td></tr></tbody></table></div>
+<hr />
+<h2 id="phần-4-giải-phẫu-chi-tiết-toàn-bộ-11-phân-hệ-nghiệp-vụ">Phần 4. Giải Phẫu Chi Tiết Toàn Bộ 11 Phân Hệ Nghiệp Vụ</h2>
+<h3 id="phân-hệ-1-xác-thực-jwt-redis-blacklist-quản-trị-tài-khoản">Phân hệ 1: Xác thực JWT, Redis Blacklist &amp; Quản trị Tài khoản</h3>
+<ul>
+<li><strong>Luồng hoạt động:</strong></li>
+</ul>
+<ol>
+<li>Đăng ký (<code>POST /api/auth/register</code> <span class="math-inline">→</span> <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/service/AuthService.java">AuthService.java</span>): Luôn ép cứng vai trò <code>ROLE_MEMBER</code> (chống leo thang đặc quyền), mã hóa mật khẩu bằng <code>BCryptPasswordEncoder</code>, tự động khởi tạo hồ sơ <code>Customer</code> tương ứng.</li>
+<li>Đăng nhập (<code>POST /api/auth/login</code>): Xác thực email/password, cấp cặp <code>accessToken</code> + <code>refreshToken</code> chứa <code>userId</code>, <code>studioId</code> và danh sách <code>roles</code>.</li>
+<li>Đăng xuất (<code>POST /api/auth/logout</code>): Đưa token hiện tại vào <strong>Redis Blacklist</strong> theo đúng thời gian sống còn lại (TTL) của JWT — mọi request dùng lại token cũ đều bị <code>JwtAuthenticationFilter</code> từ chối ngay.</li>
+<li>Quản trị tài khoản (<code>/dashboard/users</code> <span class="math-inline">→</span> <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/service/UserAdminService.java">UserAdminService.java</span>): Admin tạo/sửa/khóa user, đổi role, có chốt chặn không cho phép tự xóa hoặc tự khóa tài khoản Admin hệ thống.</li>
+</ol>
+<h3 id="phân-hệ-2-crm-quản-lý-khách-tiềm-năng-leads-chuyển-đổi-hội-viên">Phân hệ 2: CRM — Quản lý Khách Tiềm Năng (<code>Leads</code>) &amp; Chuyển đổi Hội viên</h3>
+<ul>
+<li><strong>Giao diện:</strong> <code>/dashboard/leads</code>, <code>/dashboard/create-lead</code> (Lễ tân) &amp; phân công trên <code>/dashboard/staff</code> (Quản lý).</li>
+<li><strong>Backend:</strong> <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/controller/LeadController.java">LeadController.java</span> <span class="math-inline">→</span> <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/service/LeadService.java">LeadService.java</span>.</li>
+<li><strong>Nghiệp vụ cốt lõi:</strong></li>
+<li class="sub-li">Ghi nhận nguồn khách (<code>FACEBOOK</code>, <code>WALK_IN</code>, <code>REFERRAL</code>, <code>WEBSITE</code>) và mục tiêu tập (<code>WEIGHT_LOSS</code>, <code>MUSCLE_GAIN</code>...).</li>
+<li class="sub-li">Quản lý theo phễu trạng thái: <code>NEW</code> <span class="math-inline">→</span> <code>CONTACTED</code> <span class="math-inline">→</span> <code>TRIAL</code> (hẹn tập thử) <span class="math-inline">→</span> <code>CONVERTED</code> (chốt thành công) hoặc <code>LOST</code> (kèm lý do từ chối).</li>
+<li class="sub-li">Mỗi lần gọi điện/tư vấn được lưu vào bảng <code>lead_activities</code>.</li>
+<li class="sub-li">**Chuyển đổi Lead <span class="math-inline">→</span> Customer (<code>POST /api/leads/{id}/convert</code>):** Tự động tạo bản ghi <code>Customer</code> từ thông tin Lead trong 1 transaction, chống tạo trùng theo số điện thoại/email.</li>
+</ul>
+<h3 id="phân-hệ-3-gói-dịch-vụ-plans-bán-gói-vòng-đời-thẻ-hội-viên-memberships">Phân hệ 3: Gói Dịch vụ (<code>Plans</code>), Bán Gói &amp; Vòng đời Thẻ Hội viên (<code>Memberships</code>)</h3>
+<ul>
+<li><strong>Giao diện:</strong> <code>/dashboard/plans</code> (Quản lý cấu hình gói), <code>/dashboard/sales</code> &amp; <code>/dashboard/create-sale</code> (Lễ tân bán gói), Tab <em>Gói tập &amp; Giao dịch</em> trên <code>/</code> (Khách hàng).</li>
+<li><strong>Backend:</strong> <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/service/PlanService.java">PlanService.java</span>, <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/service/OrderService.java">OrderService.java</span>, <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/service/PaymentService.java">PaymentService.java</span>, <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/service/ServiceActivationService.java">ServiceActivationService.java</span>, <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/service/MembershipService.java">MembershipService.java</span>.</li>
+<li><strong>Nghiệp vụ cốt lõi:</strong></li>
+<li class="sub-li">Khi đơn bán gói (<code>order_type = &#x27;PLAN_SALE&#x27;</code>) được thanh toán thành công (<code>PaymentService</code> xử lý tiền mặt ngay hoặc nhận callback <code>SUCCESS</code> cho chuyển khoản/VNPay/MoMo, có bảng <code>payment_events</code> chống xử lý trùng webhook):</li>
+<li class="sub-li">Nếu là gói <code>MEMBERSHIP</code>: <code>ServiceActivationService</code> tự động kích hoạt thẻ <code>Membership</code> (<code>start_date</code>, <code>end_date = start_date + duration_days</code>, <code>status = &#x27;ACTIVE&#x27;</code>).</li>
+<li class="sub-li">Nếu là gói <code>PT_PACKAGE</code>: Tự động cấp gói <code>PtPackage</code> với số buổi <code>remaining_sessions = session_count</code>.</li>
+<li class="sub-li">**Bảo lưu &amp; Gia hạn thẻ (<code>MembershipService</code>):** Khi hội viên xin tạm dừng (<code>PAUSED</code>), hệ thống lưu ngày <code>paused_at</code>; khi đi tập lại (<code>RESUME</code>), hệ thống cộng bù đúng số ngày đã tạm dừng vào <code>end_date</code> để hội viên không bị thiệt ngày tập! Tự động quét chuyển <code>EXPIRED</code> khi quá hạn và cảnh báo danh sách sắp hết hạn trong 7–30 ngày (<code>RenewalRiskWidget</code>).</li>
+</ul>
+<h3 id="phân-hệ-4-hồ-sơ-khách-hàng-360-cơ-chế-tích-lũy-hạng-vip-tự-động">Phân hệ 4: Hồ sơ Khách hàng 360° &amp; Cơ chế Tích lũy Hạng VIP Tự động</h3>
+<ul>
+<li><strong>Giao diện:</strong> <code>/dashboard/customers</code> &amp; <code>/dashboard/customers/[id]</code> (<span class="file-ref" title="file:///Users/dangkhoa/FITOS/frontend/src/app/dashboard/customers/page.tsx">customers/page.tsx</span>).</li>
+<li><strong>Backend:</strong> <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/customer/CustomerService.java">CustomerService.java</span> &amp; <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/promotion/PromotionService.java">PromotionService.java</span>.</li>
+<li><strong>Công thức xếp hạng VIP tự động theo Tổng chi tiêu thuần</strong> (<span class="math-inline">Net Spent = ∑ Đơn PAID - ∑ Đơn Trả hàng REFUNDED</span>):</li>
+<li class="sub-li">Dưới <code>2.000.000 ₫</code>: **Thành viên (<code>STANDARD</code>)** — ưu đãi VIP 0%.</li>
+<li class="sub-li">Từ <code>2.000.000 ₫</code>: **Thành viên Bạc (<code>SILVER</code>)** — tích lũy tiến độ lên VIP.</li>
+<li class="sub-li">Từ <code>5.000.000 ₫</code> (hoặc được Quản lý bật cờ <em>Đặc cách VIP</em> <code>is_vip_manual = true</code>): **Vàng VIP (<code>VIP</code>)<strong> — </strong>tự động giảm thêm 5%** trên mọi đơn hàng + mở khóa kho Voucher riêng <code>vip_only</code> (như <code>VIP15</code>).</li>
+<li class="sub-li">Từ <code>15.000.000 ₫</code>: **Kim Cương VVIP (<code>VVIP</code>)<strong> — </strong>tự động giảm thêm 8%** (tối đa 300.000đ/đơn).</li>
+</ul>
+<h3 id="phân-hệ-5-hàng-hóa-giá-vat-nhà-cung-cấp-phiếu-nhập-hàng-pnhctpnh-đọcghi-excel">Phân hệ 5: Hàng hóa, Giá VAT, Nhà cung cấp, Phiếu nhập hàng (<code>PNH–CTPNH</code>) &amp; Đọc/Ghi Excel</h3>
+<ul>
+<li><strong>Giao diện:</strong> <code>/dashboard/retail</code> (<span class="file-ref" title="file:///Users/dangkhoa/FITOS/frontend/src/app/dashboard/retail/page.tsx">retail/page.tsx</span>) &amp; <code>/dashboard/purchase-receipts</code> (<span class="file-ref" title="file:///Users/dangkhoa/FITOS/frontend/src/components/PurchaseReceiptsPanel.tsx">PurchaseReceiptsPanel.tsx</span>).</li>
+<li><strong>Backend:</strong> <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/service/ProductService.java">ProductService.java</span>, <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/supplier/SupplierService.java">SupplierService.java</span>, <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/purchase/PurchaseReceiptService.java">PurchaseReceiptService.java</span>, <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/service/InventoryService.java">InventoryService.java</span>, <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/workbook/ProductWorkbookService.java">ProductWorkbookService.java</span>.</li>
+<li><strong>Các điểm kỹ thuật cô rất thích hỏi:</strong></li>
+</ul>
+<ol>
+<li><strong>Tách bạch Tạo sản phẩm &amp; Nhập kho:</strong> Khi tạo sản phẩm mới chỉ khai báo giá bán trước VAT + <code>% VAT</code> (hệ thống tự nhân ra giá bán cuối cùng gồm VAT và không bị nhân VAT 2 lần khi sửa — đã có bộ test <code>retail_vat_price.spec.ts</code>). Giá vốn và số lượng tồn kho ban đầu bằng <code>0</code>, chỉ tăng lên qua <strong>Phiếu nhập hàng</strong> để đảm bảo mọi mặt hàng trong kho đều có chứng từ chi và Nhà cung cấp rõ ràng!</li>
+<li>**Main–Sub Form Phiếu nhập hàng (<code>PNH – CTPNH</code>):** Phiếu nhập tạo ở trạng thái <code>DRAFT</code> (nháp, có thể sửa/xóa dòng hàng); khi bấm **Xác nhận nhập kho (<code>CONFIRMED</code>)**, hệ thống khóa phiếu, cộng <code>stock_quantity</code> cho từng sản phẩm, cập nhật <code>cost_price</code> mới nhất và ghi <code>InventoryTransaction(STOCK_IN)</code>.</li>
+<li>**Đọc / Ghi Excel lưu thẳng Database (<code>ProductWorkbookService</code>):**</li>
+</ol>
+<ul>
+<li class="sub-li">**Ghi Excel (<code>GET /api/retail/products/workbook</code>):** Dùng <code>XSSFWorkbook</code> xuất toàn bộ danh mục sản phẩm ra <code>.xlsx</code> 11 cột chuẩn.</li>
+<li class="sub-li">**Đọc Excel (<code>POST /api/retail/products/workbook</code>):** Kiểm tra dung lượng <span class="math-inline">≤ 5 MB</span>, đuôi <code>.xlsx</code>, chặn ô chứa công thức (<code>CellType.FORMULA</code>), validate không trùng SKU, VAT <span class="math-inline">0..100\%</span>, nếu SKU chưa tồn tại thì <code>INSERT</code> mới, nếu đã có thì <code>UPDATE</code> trong cùng 1 transaction.</li>
+</ul>
+<h3 id="phân-hệ-6-cửa-hàng-khách-hàng-kiểu-shopee-pos-tại-quầy-nhân-viên-xác-nhận-đơn-bằng-mã-nv-riêng">Phân hệ 6: Cửa hàng Khách hàng kiểu Shopee (<code>/</code>), POS tại quầy &amp; Nhân viên Xác nhận Đơn bằng Mã NV riêng</h3>
+<ul>
+<li><strong>Giao diện:</strong> <code>/</code> (<span class="file-ref" title="file:///Users/dangkhoa/FITOS/frontend/src/app/page.tsx">page.tsx</span>), <code>/dashboard/pos</code> (POS thu ngân), <code>/dashboard/retail-orders</code> (<span class="file-ref" title="file:///Users/dangkhoa/FITOS/frontend/src/app/dashboard/retail-orders/page.tsx">retail-orders/page.tsx</span>), <code>/dashboard/staff</code> (<span class="file-ref" title="file:///Users/dangkhoa/FITOS/frontend/src/app/dashboard/staff/page.tsx">staff/page.tsx</span>).</li>
+<li><strong>Backend:</strong> <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/controller/PublicStorefrontController.java">PublicStorefrontController.java</span>, <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/service/RetailOrderService.java">RetailOrderService.java</span>, <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/employee/StudioEmployeeService.java">StudioEmployeeService.java</span>.</li>
+<li><strong>Luồng đặt hàng &amp; xác nhận cực kỳ chặt chẽ:</strong></li>
+</ul>
+<div class="mermaid-wrap"><div class="mermaid">sequenceDiagram
+    actor KH as Khách Hàng (/)
+    participant BE as Backend Spring Boot
+    participant DB as PostgreSQL
+    actor NV as Nhân Viên Trực Quầy (/dashboard/retail-orders)
+
+    KH-&gt;&gt;BE: POST /api/public/storefront/checkout (Giỏ hàng + Mã KM + PTTT)
+    BE-&gt;&gt;DB: Lock SP theo ID tăng dần (PESSIMISTIC_WRITE), kiểm tra &amp; trừ tồn kho
+    BE-&gt;&gt;DB: Tính 3 tầng KM + Lưu Order (status = PENDING)
+    BE--&gt;&gt;KH: Trả mã đơn POS-... (ẩn hoàn toàn Mã NV / Tên NV nội bộ)
+    Note over KH: Khu vực &quot;Đơn hàng của bạn&quot; click bất kỳ đâu xem Lịch sử (Đang xử lý)
+
+    NV-&gt;&gt;BE: Gõ Họ tên NV vào ô xác nhận -&gt; GET /api/employees/lookup?name=...
+    BE-&gt;&gt;DB: Tra bảng studio_employees (không phân biệt dấu / hoa thường)
+    BE--&gt;&gt;NV: Tự động điền Mã NV riêng (VD: NV-0101 Nguyễn Thị Minh Anh)
+    NV-&gt;&gt;BE: POST /api/retail/orders/{id}/confirm (employeeName, paymentMethod)
+    BE-&gt;&gt;DB: Ghi confirmed_employee_id, confirmed_by_code, confirmed_by_name &amp; chuyển status = PAID
+    BE--&gt;&gt;KH: Khách xem lịch sử thấy &quot;✓ Đã xác nhận&quot; (vẫn bảo mật thông tin NV nội bộ)</div></div>
+<h3 id="phân-hệ-7-đầy-đủ-3-loại-khuyến-mãi-promotions-mainsub-form-khuyến-mãi">Phân hệ 7: Đầy đủ 3 Loại Khuyến mãi (<code>Promotions</code>) &amp; Main–Sub Form Khuyến mãi</h3>
+<ul>
+<li><strong>Giao diện:</strong> <code>/dashboard/promotions</code> (<span class="file-ref" title="file:///Users/dangkhoa/FITOS/frontend/src/app/dashboard/promotions/page.tsx">promotions/page.tsx</span>).</li>
+<li><strong>Backend:</strong> <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/promotion/PromotionService.java">PromotionService.java</span>.</li>
+<li>**Logic cộng dồn &amp; tính toán 3 loại KM tại <code>PromotionService.evaluate()</code>:**</li>
+</ul>
+<ol>
+<li>**Loại 1 — Giảm theo Phần trăm (<code>PERCENT</code>, VD: <code>FITOS10</code>, <code>FITOS20</code>, <code>VIP15</code>):** Kiểm tra thời hạn <code>valid_from..valid_until</code>, giới hạn lượt dùng <code>usage_limit</code>, cờ <code>vip_only</code>, tổng đơn tối thiểu <code>min_order_amount</code>, tính <code>%</code> giảm và kẹp trần <code>max_discount_amount</code>.</li>
+<li>**Loại 2 — Giảm Tiền cố định theo Đơn / Combo Số lượng (<code>FIXED</code>, VD: <code>TANBINH50K</code>, <code>COMBO5</code>):** Giảm thẳng số tiền <code>VNĐ</code> khi khách mua đạt giá trị đơn tối thiểu hoặc đạt **số lượng món tối thiểu <code>min_quantity</code>** (ví dụ mua từ 5 sản phẩm trở lên giảm 50.000đ).</li>
+<li>**Loại 3 — Mua nhiều giảm sâu Lũy tiến Bậc thang (<code>STEP_AMOUNT</code>, tự động <code>auto_apply</code>, VD: <code>MUA1TR</code>):** Tự động kích hoạt trong giỏ hàng không cần nhập mã theo công thức bậc thang:</li>
+</ol>
+<p><div class="math-block">Mức giảm bậc thang = \min≤ft(maxDiscount,\ ≤ft⌊ \frac{subtotal}{stepAmount} \right⌋ × discountValue\right)</div> *(Ví dụ: đơn <code>2.400.000 ₫</code> <span class="math-inline">→</span> đạt 2 mốc <code>1.000.000 ₫</code> <span class="math-inline">→</span> tự động giảm ngay <code>200.000 ₫</code>, đồng thời khách vẫn được cộng thêm ưu đãi hạng VIP và áp thêm 1 mã Voucher cá nhân!).*</p>
+<ul>
+<li><strong>Main–Sub Form KM:</strong> Bấm vào bất kỳ dòng chương trình KM nào ở bảng trên (Main), bảng dưới (Sub-form) gọi <code>GET /api/promotions/{id}/orders</code> hiển thị ngay toàn bộ các Hóa đơn đã áp dụng chương trình đó.</li>
+</ul>
+<h3 id="phân-hệ-8-hóa-đơn-hdcthd-trả-hàng-hoàn-kho-tìm-kiếm-nâng-cao-or-and-xuất-pdf">Phân hệ 8: Hóa đơn (<code>HD–CTHD</code>), Trả hàng hoàn kho, Tìm kiếm nâng cao (<code>OR</code> / <code>AND</code>) &amp; Xuất PDF</h3>
+<ul>
+<li><strong>Giao diện:</strong> <code>/dashboard/invoices</code> (<span class="file-ref" title="file:///Users/dangkhoa/FITOS/frontend/src/app/dashboard/invoices/page.tsx">invoices/page.tsx</span>).</li>
+<li><strong>Backend:</strong> <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/invoice/InvoiceService.java">InvoiceService.java</span>.</li>
+<li><strong>Điểm nhấn nghiệp vụ:</strong></li>
+<li class="sub-li">**Main–Sub Form (<code>HD – CTHD</code>):** Cột trái là danh sách Hóa đơn, bấm chọn 1 hóa đơn thì cột phải hiển thị ngay chi tiết từng mặt hàng, <code>[Mã NV] Tên NV</code> xác nhận, đối chiếu rõ <strong>Giá trước giảm <span class="math-inline">→</span> Giảm giá KM <span class="math-inline">→</span> Giá sau giảm</strong>, cùng danh sách phiếu trả hàng liên quan (nếu có).</li>
+<li class="sub-li">**Tìm kiếm nâng cao hỗ trợ phép <code>OR</code> và <code>AND</code>:** Lọc kết hợp Khách hàng, Mã/Tên Nhân viên (<code>NV-0101</code>), Mã Khuyến mãi, Khoảng tổng tiền (<code>minAmount..maxAmount</code>) theo chế độ **<code>OR</code> (thỏa 1 trong các điều kiện)<strong> hoặc </strong><code>AND</code> (thỏa đồng thời)**.</li>
+<li class="sub-li">**Trả hàng một phần hoặc toàn bộ (<code>POST /api/retail/orders/{id}/return</code>):** Kiểm tra tổng số lượng trả lũy kế không vượt quá số lượng đã mua gốc, tạo chứng từ <code>RETAIL_RETURN</code> (<code>status = REFUNDED</code>) và tự động cộng hoàn hàng vào tồn kho (<code>RETURN_IN</code>).</li>
+<li class="sub-li">**Xuất PDF in ấn (<code>GET /api/invoices/{id}/export.pdf</code>):** Sinh file PDF chuẩn A4 nhúng font Unicode tiếng Việt <code>DejaVuSans.ttf</code> bằng Apache PDFBox.</li>
+</ul>
+<h3 id="phân-hệ-9-vận-hành-phòng-tập-lịch-lớp-đặt-chỗ-concurrency-bookings-check-in-pt-1-1">Phân hệ 9: Vận hành Phòng tập — Lịch lớp, Đặt chỗ Concurrency (<code>Bookings</code>), Check-in &amp; PT 1-1</h3>
+<ul>
+<li><strong>Giao diện:</strong> <code>/dashboard/schedule</code>, <code>/dashboard/bookings</code>, <code>/dashboard/trainer</code>, và Tab <em>Đặt lịch tập</em> trên <code>/</code>.</li>
+<li><strong>Backend:</strong> <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/service/BookingService.java">BookingService.java</span>, <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/service/CheckInService.java">CheckInService.java</span>, <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/service/PtSessionService.java">PtSessionService.java</span>, <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/service/SessionAutoCompletionJob.java">SessionAutoCompletionJob.java</span>.</li>
+<li><strong>3 chốt chặn kỹ thuật cao:</strong></li>
+</ul>
+<ol>
+<li>**Chống đặt vượt sĩ số lớp (<code>BookingConcurrencyTest</code>):** Khi 2 hội viên cùng bấm đặt suất cuối cùng của lớp Yoga ở cùng 1 mili-giây, <code>classSessionRepository.findByIdWithLock(sessionId)</code> dùng <code>SELECT ... FOR UPDATE</code> xếp hàng tuần tự, người thứ 2 nhận thông báo <em>&quot;Lớp học đã hết chỗ&quot;</em> chứ không bao giờ bị <code>booked_count &gt; capacity</code>.</li>
+<li><strong>Chặn đặt trùng &amp; đặt lớp đã qua giờ:</strong> Không cho 1 hội viên đặt 2 lần trên cùng buổi học và không cho đặt buổi học đã bắt đầu.</li>
+<li>**Idempotency khi hoàn thành buổi PT (<code>PtSessionIdempotencyTest</code>):** Khi HLV bấm hoàn thành buổi dạy PT kèm mã <code>completionRef</code>, nếu mạng lag bấm đúp 2 lần, hệ thống kiểm tra <code>completion_ref</code> đã tồn tại và trả kết quả cũ ngay — <strong>không bao giờ trừ lố 2 buổi tập</strong> trong gói PT của học viên!</li>
+</ol>
+<h3 id="phân-hệ-10-giáo-án-tập-luyện-workout-builder-nhật-ký-tập-biểu-đồ-tiến-độ-kỷ-lục-prs">Phân hệ 10: Giáo án Tập luyện (<code>Workout Builder</code>), Nhật ký Tập &amp; Biểu đồ Tiến độ / Kỷ lục PRs</h3>
+<ul>
+<li><strong>Giao diện:</strong> <code>/dashboard/workout-builder</code> (HLV thiết kế giáo án), Tab <em>Nhật ký tập</em> &amp; Tab <em>Tiến độ &amp; Chỉ số</em> trên <code>/</code> (<span class="file-ref" title="file:///Users/dangkhoa/FITOS/frontend/src/components/customer/CustomerMemberPanels.tsx">CustomerMemberPanels.tsx</span>).</li>
+<li><strong>Backend:</strong> <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/service/ExerciseService.java">ExerciseService.java</span>, <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/service/WorkoutPlanService.java">WorkoutPlanService.java</span>, <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/service/WorkoutLogService.java">WorkoutLogService.java</span>, <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/service/ProgressService.java">ProgressService.java</span>.</li>
+<li><strong>Nghiệp vụ cốt lõi:</strong></li>
+<li class="sub-li">Khi kích hoạt 1 giáo án mới cho hội viên, hệ thống tự động hủy kích hoạt giáo án đang active cũ để mỗi thời điểm hội viên có đúng 1 lộ trình chính.</li>
+<li class="sub-li">Hội viên bấm <em>Bắt đầu buổi tập</em>, ghi lại số hiệp (<code>sets</code>), số lần lặp (<code>reps</code>), mức tạ (<code>weightKg</code>) và cảm nhận độ nặng (<code>RPE 1–10</code>), xem hướng dẫn kỹ thuật bài tập qua ngăn kéo <code>ExerciseDetailDrawer</code>.</li>
+<li class="sub-li"><code>ProgressService</code> tổng hợp chuỗi ngày tập liên tiếp (<strong>Streak</strong>), tần suất đi tập 6 tháng gần nhất và bảng <strong>Kỷ lục sức mạnh cá nhân (Personal Records — PRs)</strong> theo từng bài tập.</li>
+</ul>
+<h3 id="phân-hệ-11-hệ-thống-4-microservices-ai-báo-cáo-thống-kê-đa-chiều">Phân hệ 11: Hệ thống 4 Microservices AI &amp; Báo cáo Thống kê Đa chiều</h3>
+<ul>
+<li>**4 dịch vụ AI có cơ chế Fallback an toàn 100% (<span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/service/WorkoutAIService.java">WorkoutAIService.java</span>, <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/service/AiOperationsService.java">AiOperationsService.java</span>, <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/service/AiRecommendationService.java">AiRecommendationService.java</span>):**</li>
+<li class="sub-li">Ngay cả khi không cấu hình <code>OPENAI_API_KEY</code> / <code>GEMINI_API_KEY</code> hoặc khi mạng Internet trong phòng chấm bị chập chờn, các service Python và Java đều có <strong>thuật toán Heuristic / Rule-based Fallback</strong> tính điểm Lead, rủi ro No-show, gợi ý gói tập và điều chỉnh giáo án an toàn mà không bao giờ văng lỗi 500!</li>
+<li class="sub-li">Đặc biệt <code>ai-workout/safety_filter.py</code> có bộ lọc an toàn y khoa (chặn các tư vấn nguy hiểm khi hội viên khai báo đau khớp/chấn thương và cô lập ngữ cảnh giữa các hội viên — kiểm thử tại <code>AISafetyAndContextIsolationTest</code>).</li>
+<li>**Thống kê Đa chiều (<code>/dashboard/reports</code> <span class="math-inline">→</span> <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/analytics/AnalyticsService.java">AnalyticsService.java</span> &amp; <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/analytics/AnalyticsExportService.java">AnalyticsExportService.java</span>):**</li>
+<li class="sub-li"><strong>5 Tab thống kê đầy đủ:</strong></li>
+</ul>
+<ol>
+<li><em>Theo ngày:</em> Doanh thu POS, doanh thu Gói, tổng Nhập hàng và Main–Sub danh sách mọi chứng từ phát sinh trong khoảng ngày.</li>
+<li><em>Thu–Chi–LN:</em> Bảng &amp; Biểu đồ cột đôi Tổng Thu (HĐ) – Tổng Chi (PNH) – Lợi nhuận theo <strong>12 Tháng</strong>, <strong>4 Quý</strong>, và **3 Năm gần nhất (<code>2024–2025–2026</code>)**.</li>
+<li><em>Theo NV / KH:</em> Ma trận &amp; Biểu đồ tổng tiền bán hàng của từng <code>[Mã NV] Tên NV</code> và tổng tiền mua hàng của từng Khách hàng theo cả **Tháng (<code>T01..T12</code>) · Quý (<code>Q1..Q4</code>) · Năm**.</li>
+<li><em>Theo Sản phẩm:</em> Bảng ma trận <code>Q1..Q4</code> và <strong>Biểu đồ cột nhóm 4 Quý của Top 10 sản phẩm bán chạy nhất năm hiện hành</strong>.</li>
+<li><em>NCC · KM · KH VIP:</em> Thống kê nhập hàng theo Nhà cung cấp, Nhân viên phụ trách phiếu nhập, Hiệu quả từng Mã giảm giá và Bảng xếp hạng KH VIP.</li>
+</ol>
+<ul>
+<li class="sub-li"><strong>Drill-down thông minh:</strong> Bấm đúp chuột vào bất kỳ ô số tiền nào trên các bảng ma trận sẽ bung ngay hộp thoại <em>&quot;Hóa đơn tạo nên số liệu&quot;</em> liệt kê chính xác những chứng từ gốc cấu thành con số đó.</li>
+<li class="sub-li">**Xuất Báo cáo Excel (<code>.xlsx</code> nhiều sheet) &amp; PDF (<code>.pdf</code> tiếng Việt)** theo đúng bộ lọc đang chọn.</li>
+</ul>
+<hr />
+<h2 id="phần-5-bản-đồ-tra-cứu-nhanh-code-mở-đúng-file-trong-3-giây-khi-vấn-đáp">Phần 5. Bản Đồ Tra Cứu Nhanh Code (Mở Đúng File Trong 3 Giây Khi Vấn Đáp)</h2>
+<p>Khi cô bảo <em>&quot;Mở cho cô xem code xử lý chức năng X&quot;</em>, bạn bấm <code>Cmd + P</code> trong IDE và gõ đúng tên file ở cột bên phải:</p>
+<div class="table-wrap"><table><thead><tr><th>Chức năng cô yêu cầu mở xem code</th><th>File Giao diện (Frontend)</th><th>File Xử lý Backend (Controller &amp; Service)</th></tr></thead><tbody><tr><td><strong>Trang chủ Khách hàng (Shopee-style + 7 Tab hội viên)</strong></td><td><span class="file-ref" title="file:///Users/dangkhoa/FITOS/frontend/src/app/page.tsx">page.tsx</span> &amp; <span class="file-ref" title="file:///Users/dangkhoa/FITOS/frontend/src/components/customer/CustomerMemberPanels.tsx">CustomerMemberPanels.tsx</span></td><td><span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/controller/PublicStorefrontController.java">PublicStorefrontController.java</span> &amp; <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/controller/MemberShopController.java">MemberShopController.java</span></td></tr><tr><td><strong>Đặt đơn, POS, Trừ tồn kho, Trả hàng &amp; Xác nhận đơn</strong></td><td><span class="file-ref" title="file:///Users/dangkhoa/FITOS/frontend/src/app/dashboard/retail-orders/page.tsx">retail-orders/page.tsx</span> &amp; <code>pos/page.tsx</code></td><td><span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/controller/RetailOrderController.java">RetailOrderController.java</span> &amp; <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/service/RetailOrderService.java">RetailOrderService.java</span></td></tr><tr><td><strong>Cấp Mã NV riêng trong DB &amp; Tra tên tự điền Mã NV</strong></td><td><span class="file-ref" title="file:///Users/dangkhoa/FITOS/frontend/src/app/dashboard/staff/page.tsx">staff/page.tsx</span></td><td><span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/employee/StudioEmployeeController.java">StudioEmployeeController.java</span> &amp; <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/employee/StudioEmployeeService.java">StudioEmployeeService.java</span></td></tr><tr><td><strong>Sản phẩm, Giá VAT, Nhà cung cấp &amp; Đọc/Ghi Excel</strong></td><td><span class="file-ref" title="file:///Users/dangkhoa/FITOS/frontend/src/app/dashboard/retail/page.tsx">retail/page.tsx</span></td><td><span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/service/ProductService.java">ProductService.java</span>, <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/supplier/SupplierService.java">SupplierService.java</span>, <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/workbook/ProductWorkbookService.java">ProductWorkbookService.java</span></td></tr><tr><td>**Phiếu nhập hàng (<code>PNH – CTPNH</code>) &amp; Cộng tồn kho**</td><td><span class="file-ref" title="file:///Users/dangkhoa/FITOS/frontend/src/components/PurchaseReceiptsPanel.tsx">PurchaseReceiptsPanel.tsx</span></td><td><span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/purchase/PurchaseReceiptController.java">PurchaseReceiptController.java</span> &amp; <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/purchase/PurchaseReceiptService.java">PurchaseReceiptService.java</span></td></tr><tr><td><strong>3 Loại Khuyến mãi, Xếp hạng VIP &amp; Main–Sub KM</strong></td><td><span class="file-ref" title="file:///Users/dangkhoa/FITOS/frontend/src/app/dashboard/promotions/page.tsx">promotions/page.tsx</span></td><td><span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/promotion/PromotionController.java">PromotionController.java</span> &amp; <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/promotion/PromotionService.java">PromotionService.java</span></td></tr><tr><td>**Hóa đơn (<code>HD – CTHD</code>), Tìm nâng cao <code>OR</code>/<code>AND</code>, Xuất PDF**</td><td><span class="file-ref" title="file:///Users/dangkhoa/FITOS/frontend/src/app/dashboard/invoices/page.tsx">invoices/page.tsx</span></td><td><span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/invoice/InvoiceController.java">InvoiceController.java</span> &amp; <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/invoice/InvoiceService.java">InvoiceService.java</span></td></tr><tr><td><strong>Thống kê 5 Tab, Biểu đồ Top 10 SP 4 Quý, Xuất Excel/PDF</strong></td><td><span class="file-ref" title="file:///Users/dangkhoa/FITOS/frontend/src/app/dashboard/reports/page.tsx">reports/page.tsx</span></td><td><span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/analytics/AnalyticsController.java">AnalyticsController.java</span>, <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/analytics/AnalyticsService.java">AnalyticsService.java</span>, <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/analytics/AnalyticsExportService.java">AnalyticsExportService.java</span></td></tr><tr><td><strong>Khách hàng 360° &amp; Khách tiềm năng CRM</strong></td><td><span class="file-ref" title="file:///Users/dangkhoa/FITOS/frontend/src/app/dashboard/customers/page.tsx">customers/page.tsx</span> &amp; <code>leads/page.tsx</code></td><td><span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/customer/CustomerService.java">CustomerService.java</span> &amp; <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/service/LeadService.java">LeadService.java</span></td></tr><tr><td><strong>Đặt lớp, Chống hết chỗ, PT 1-1 &amp; Giáo án tập luyện</strong></td><td><code>schedule/page.tsx</code>, <code>bookings/page.tsx</code>, <code>workout-builder/page.tsx</code></td><td><span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/service/BookingService.java">BookingService.java</span>, <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/service/PtSessionService.java">PtSessionService.java</span>, <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/service/WorkoutPlanService.java">WorkoutPlanService.java</span></td></tr><tr><td><strong>Đăng nhập, JWT, Redis Blacklist &amp; Phân quyền RBAC</strong></td><td><span class="file-ref" title="file:///Users/dangkhoa/FITOS/frontend/src/app/login/page.tsx">login/page.tsx</span>, <span class="file-ref" title="file:///Users/dangkhoa/FITOS/frontend/src/context/AuthContext.tsx">AuthContext.tsx</span>, <span class="file-ref" title="file:///Users/dangkhoa/FITOS/frontend/src/lib/portalAccess.ts">portalAccess.ts</span></td><td><span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/config/SecurityConfig.java">SecurityConfig.java</span>, <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/service/AuthService.java">AuthService.java</span>, <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/common/security/Roles.java">Roles.java</span></td></tr></tbody></table></div>
+<hr />
+<h2 id="phần-6-bảng-đối-chiếu-1111-điều-kiện-chấm-kịch-bản-demo-b1">Phần 6. Bảng Đối Chiếu 11/11 Điều Kiện Chấm &amp; Kịch Bản Demo B1</h2>
+<h3 id="61-checklist-11-yêu-cầu-bắt-buộc-sai-1-yêu-cầu-trừ-1-điểm">6.1. Checklist 11 Yêu cầu bắt buộc (&quot;Sai 1 yêu cầu trừ 1 điểm&quot;)</h3>
+<ol>
+<li><strong>Database không sai logic:</strong> Đạt 100% (<code>customers</code> không phụ thuộc <code>orders</code>; <code>orders</code> chứa <code>customer_id</code> &amp; <code>confirmed_employee_id</code>; <code>order_items</code> chứa <code>order_id</code> &amp; <code>product_id</code>; <code>purchase_receipts</code> chứa <code>supplier_id</code> &amp; <code>responsible_user_id</code>).</li>
+<li><strong>Kiến trúc 3 lớp / MVC:</strong> Đạt 100% (<code>Controller</code> <span class="math-inline">→</span> <code>Service</code> <span class="math-inline">→</span> <code>Repository / JdbcTemplate</code>).</li>
+<li><strong>GUI có Main–Sub Form xem nhanh dữ liệu:</strong> Đạt 100% trên cả 4 nơi: **Hóa đơn (<code>HD–CTHD</code>)<strong>, </strong>Phiếu nhập (<code>PNH–CTPNH</code>)<strong>, </strong>Khuyến mãi (<code>KM–HĐ áp dụng</code>)<strong>, và </strong>Thống kê theo ngày (<code>Chứng từ–Chi tiết dòng</code>)**.</li>
+<li><strong>Cập nhật số lượng tự động:</strong> Đạt 100% (Khách mua <span class="math-inline">→</span> trừ kho ngay; Nhập PNH xác nhận <span class="math-inline">→</span> cộng kho; Hủy đơn / Trả hàng <span class="math-inline">→</span> cộng hoàn kho).</li>
+<li>**Tìm kiếm nâng cao (có phép <code>OR</code> / <code>AND</code>):** Đạt 100% trên Hóa đơn (<code>/dashboard/invoices</code>) và Nhân sự (<code>/dashboard/staff</code>), tìm không phân biệt dấu tiếng Việt, gõ Mã NV ra NV, gõ mã HĐ ra HĐ.</li>
+<li><strong>Thống kê <span class="math-inline">≥ 3</span> bảng + Biểu đồ Thu/Chi Tháng/Quý/3 Năm + Top 10 SP 4 Quý:</strong> Đạt 100% (5 tab thống kê, dữ liệu thực tế phủ đủ 12 quý của <code>2024 – 2025 – 2026</code>, Biểu đồ cột nhóm 4 Quý của Top 10 SP).</li>
+<li><strong>Tổng tiền bán hàng của NV &amp; mua hàng của KH theo Tháng / Quý / Năm:</strong> Đạt 100% tại tab <code>Theo NV / KH</code>.</li>
+<li><strong>Đọc / Ghi Excel lưu vào Database &amp; Xuất PDF in ấn:</strong> Đạt 100% (Đọc/Ghi <code>.xlsx</code> sản phẩm vào DB; Xuất <code>.xlsx</code> &amp; <code>.pdf</code> Thống kê; Xuất <code>.pdf</code> in ấn từng Hóa đơn).</li>
+<li><strong>Nghiệp vụ hợp lý:</strong> Đạt 100% (Tách giá vốn khỏi tạo mới SP; nhân viên dùng chung 1 tài khoản quầy nhưng xác nhận đơn phải nhập tên tự tra Mã NV riêng trong DB; ẩn thông tin nội bộ NV phía khách hàng).</li>
+<li><strong>Giao diện đẹp &amp; tiện dụng:</strong> Đạt 100% (Nút <code>+ Thêm giỏ</code> và <code>Mua ngay</code> nằm ngay bên ngoài từng thẻ sản phẩm; click bất kỳ đâu trên vùng <em>&quot;Đơn hàng của bạn&quot;</em> mở ngay lịch sử mua hàng).</li>
+<li><strong>Đầy đủ 3 loại Khuyến mãi có logic chặt chẽ + Up GitHub:</strong> Đạt 100% (<code>PERCENT</code>, <code>FIXED</code>, <code>STEP_AMOUNT</code> + VIP Tier, đã push sạch lên nhánh <code>Khoa</code>).</li>
+</ol>
+<h3 id="62-kịch-bản-chạy-demo-b1-chuẩn-bị-3-tab-trình-duyệt">6.2. Kịch bản Chạy Demo B1 (Chuẩn bị 3 Tab Trình duyệt)</h3>
+<ul>
+<li><strong>Trước giờ chấm 5 phút:</strong> Mở Terminal tại <code>/Users/dangkhoa/FITOS</code> chạy <code>docker compose up -d &amp;&amp; docker compose ps</code>.</li>
+<li class="sub-li"><strong>Tab 1 (Khách hàng):</strong> <code>http://localhost:3000/</code> (có thể mở không đăng nhập hoặc đăng nhập <code>linh.demo@example.com</code> để demo thẻ VIP Vàng -5%).</li>
+<li class="sub-li"><strong>Tab 2 (Quản lý Studio):</strong> Đăng nhập <code>manager.demo@example.com</code> tại <code>/login?portal=studio</code>.</li>
+<li class="sub-li"><strong>Tab 3 (Lễ tân quầy dùng chung):</strong> Đăng nhập <code>reception.demo@example.com</code> tại <code>/login?portal=studio</code>.</li>
+<li><strong>Trình tự bấm mượt 8 phút:</strong></li>
+</ul>
+<ol>
+<li>**Tab 1 (<code>/</code>):** Lọc/tìm sản phẩm <span class="math-inline">→</span> bấm <code>Lưu &amp; Áp mã FITOS10</code> <span class="math-inline">→</span> bấm <code>+ Thêm giỏ</code> &amp; <code>Mua ngay</code> ngay ngoài thẻ SP <span class="math-inline">→</span> chỉ rõ <strong>Giá trước giảm / Giá sau giảm</strong> <span class="math-inline">→</span> Đặt hàng <span class="math-inline">→</span> click vào khối <strong>Đơn hàng của bạn</strong> xem lịch sử (<code>Đang xử lý</code>).</li>
+<li>**Tab 2 (<code>/dashboard/staff</code>):** Gõ <code>NV-0101</code> vào ô tìm kiếm <span class="math-inline">→</span> ra ngay nhân viên <code>Nguyễn Thị Minh Anh</code>; bấm thử <code>+ Cấp mã nhân viên mới</code> cho cô thấy hệ thống tự sinh <code>NV-0106</code> lưu DB.</li>
+<li>**Tab 3 (<code>/dashboard/retail-orders</code>):** Bấm <code>✓ Xác nhận đơn</code> vừa đặt <span class="math-inline">→</span> gõ <code>nguyen thi minh anh</code> <span class="math-inline">→</span> ô **Mã NV tự nhảy <code>NV-0101</code>** <span class="math-inline">→</span> Xác nhận. Quay lại Tab 1 chỉ cho cô thấy đơn đã lên <code>✓ Đã xác nhận</code> và tồn kho sản phẩm đã trừ.</li>
+<li>**Tab 3 (<code>/dashboard/pos</code> &amp; <code>/dashboard/schedule</code>):** Lướt nhanh màn hình POS thu ngân tại quầy và lịch đặt chỗ lớp học / CRM Leads để cô thấy độ lớn toàn hệ thống.</li>
+<li>**Tab 2 (<code>/dashboard/retail</code>):** Bấm <code>Xuất Excel</code> tải <code>fitos-products.xlsx</code> <span class="math-inline">→</span> mở file sửa 1 tên/giá hoặc thêm 1 dòng SKU mới <span class="math-inline">→</span> bấm <code>Nhập Excel</code> nạp ngược vào PostgreSQL. Chuyển sang tab <code>Phiếu nhập</code> chỉ Main–Sub <code>PNH – CTPNH</code>.</li>
+<li>**Tab 2 (<code>/dashboard/promotions</code>):<strong> Chỉ rõ 3 thẻ </strong>Loại 1 / Loại 2 / Loại 3*<em>, nhập số tiền vào ô </em>Trình kiểm tra thử KM*, và bấm chọn từng dòng KM để bảng Sub-form bên dưới đổi danh sách Hóa đơn áp dụng.</li>
+<li>**Tab 2 (<code>/dashboard/invoices</code>):** Click đổi Hóa đơn bên trái (Main) <span class="math-inline">→</span> xem CTHD bên phải (Sub) <span class="math-inline">→</span> mở <code>Tìm kiếm nâng cao (AND/OR)</code>, chọn **<code>OR</code>** tìm <code>NV-0101</code> hoặc <code>COMBO5</code> <span class="math-inline">→</span> bấm **<code>Xuất PDF</code>** tải phiếu in A4 tiếng Việt.</li>
+<li>**Tab 2 (<code>/dashboard/reports</code>):*<em> Mở lần lượt </em>Thu–Chi–LN* (chọn Quý / Tháng / 3 Năm <code>2024–2026</code>), <em>Theo NV / KH</em> (chọn Tháng / Quý / Năm + bấm đúp 1 ô xem chứng từ gốc), <em>Theo Sản phẩm</em> (chỉ <strong>Biểu đồ Top 10 SP theo 4 Quý Q1–Q4</strong>), rồi bấm <code>Xuất Excel</code> &amp; <code>Xuất PDF</code>.</li>
+</ol>
+<hr />
+<h2 id="phần-7-bộ-16-câu-hỏi-vấn-đáp-thực-chiến-trải-đều-toàn-dự-án-gói-70">Phần 7. Bộ 16 Câu Hỏi Vấn Đáp Thực Chiến Trải Đều Toàn Dự Án (Gói 70%)</h2>
+<div class="alert alert-note"><div class="alert-title">LƯU Ý</div><div class="alert-body">Cô chấm Gói 70% thường hỏi lướt nhanh 4–6 câu trải qua nhiều phân hệ để kiểm tra xem bạn có thực sự hiểu toàn đồ án hay chỉ học vẹt 1 màn hình. Trả lời ngắn gọn, đọc đúng tên bảng + tên class Service dưới đây là ăn điểm tối đa.</div></div>
+<ol>
+<li><strong>Hỏi (Database):</strong> *Tại sao bảng <code>customers</code> không lưu mã hóa đơn? Nếu 1 hóa đơn mua 5 sản phẩm thì lưu thế nào?*</li>
+</ol>
+<ul>
+<li class="sub-li"><strong>Đáp:</strong> <code>customers</code> là thực thể độc lập tồn tại trước khi mua hàng và 1 khách có nhiều hóa đơn (<span class="math-inline">1-N</span>), nên khóa ngoại <code>customer_id</code> phải đặt ở bảng <code>orders</code>. Giữa <code>orders</code> và <code>products</code> là quan hệ nhiều–nhiều (<span class="math-inline">N-M</span>), được tách thành bảng chi tiết <code>order_items</code> chứa <code>(order_id, product_id, quantity, unit_price, total_price)</code> — vừa đạt chuẩn 3NF vừa lưu lại được đơn giá lịch sử tại thời điểm bán (dù sau này sản phẩm tăng giá thì hóa đơn cũ không bị sai lệch!).</li>
+</ul>
+<ol>
+<li><strong>Hỏi (Database &amp; Nghiệp vụ):</strong> <em>Tất cả nhân viên quầy xài chung 1 tài khoản đăng nhập thì làm sao biết ai xác nhận đơn nào để thống kê doanh thu nhân viên?</em></li>
+</ol>
+<ul>
+<li class="sub-li"><strong>Đáp:</strong> Hệ thống tách riêng bảng tài khoản đăng nhập <code>users</code> và bảng danh bạ nhân sự <code>studio_employees</code> (mỗi người có <code>employee_code</code> <code>NV-XXXX</code> unique trong DB). Khi xác nhận đơn tại <code>RetailOrderService.confirmOrder()</code>, nhân viên bắt buộc nhập họ tên, <code>StudioEmployeeService</code> chuẩn hóa tiếng Việt không dấu tra ra đúng hồ sơ <code>studio_employees</code> và lưu cứng <code>confirmed_employee_id</code>, <code>confirmed_by_code</code>, <code>confirmed_by_name</code> vào bảng <code>orders</code>.</li>
+</ul>
+<ol>
+<li><strong>Hỏi (Kho &amp; Concurrency):</strong> <em>Khi 2 khách hàng cùng đặt mua món hàng chỉ còn tồn kho = 1, hệ thống xử lý thế nào để không bị âm kho?</em></li>
+</ol>
+<ul>
+<li class="sub-li"><strong>Đáp:</strong> Trong <code>RetailOrderService.createOrderInternal()</code>, trước tiên hệ thống gộp các dòng trùng sản phẩm và **sắp xếp <code>productId</code> tăng dần** (để tránh Deadlock khi khóa nhiều sản phẩm), sau đó gọi <code>productRepository.findByIdWithLock()</code> dùng <code>PESSIMISTIC_WRITE</code> (<code>SELECT ... FOR UPDATE</code> trong PostgreSQL) cộng thêm ràng buộc <code>CHECK (stock_quantity &gt;= 0)</code> dưới DB. Giao dịch đến sau phải chờ giao dịch trước commit xong, thấy tồn về 0 sẽ báo lỗi <em>&quot;Không đủ tồn&quot;</em> ngay.</li>
+</ul>
+<ol>
+<li><strong>Hỏi (Nhập hàng &amp; Giá vốn):</strong> <em>Tại sao lúc bấm &quot;+ Thêm sản phẩm&quot; lại không cho nhập số lượng tồn ban đầu và giá vốn?</em></li>
+</ol>
+<ul>
+<li class="sub-li"><strong>Đáp:</strong> Để đảm bảo tính toàn vẹn kế toán thu–chi: mọi hàng hóa đi vào kho đều phải thông qua **Phiếu nhập hàng (<code>purchase_receipts</code>)<strong> gắn với Nhà cung cấp và Nhân viên chịu trách nhiệm, từ đó hệ thống mới ghi nhận vào </strong>Tổng Chi** trên báo cáo Thống kê và lưu sổ cái <code>inventory_transactions</code>.</li>
+</ul>
+<ol>
+<li><strong>Hỏi (VAT):</strong> <em>Giá sản phẩm lưu trong DB là giá trước VAT hay sau VAT? Khi sửa sản phẩm làm sao không bị cộng VAT 2 lần?</em></li>
+</ol>
+<ul>
+<li class="sub-li"><strong>Đáp:</strong> Cột <code>sell_price</code> trong bảng <code>products</code> lưu giá bán cuối cùng đã gồm VAT. Khi mở form sửa sản phẩm (<code>retailPrice.ts</code>), Frontend tính ngược giá chưa VAT <code>preVatPriceFromGross</code> và giữ snapshot <code>originalPrice</code>; nếu người dùng không đổi giá hay thuế suất thì giữ nguyên <code>sell_price</code> gốc (không bị sai số làm tròn hay nhân VAT lần 2).</li>
+</ul>
+<ol>
+<li><strong>Hỏi (3 Loại Khuyến mãi):</strong> *Khi khách hàng VIP mua đơn 2.500.000đ và nhập thêm mã <code>FITOS10</code>, thứ tự tính giảm giá diễn ra như thế nào?*</li>
+</ol>
+<ul>
+<li class="sub-li"><strong>Đáp:</strong> Toàn bộ tính tại server ở <code>PromotionService.evaluate()</code> (client không thể giả mạo giá):</li>
+<li class="sub-li">Bước 1: Tính KM tự động lũy tiến (<code>STEP_AMOUNT</code> <code>MUA1TR</code>): <span class="math-inline">⌊ 2.500.000 / 1.000.000 ⌋ × 100.000 = 200.000 đ</span>, còn lại <code>2.300.000 đ</code>.</li>
+<li class="sub-li">Bước 2: Tính chiết khấu tự động hạng KH VIP (5% trên phần còn lại): <span class="math-inline">2.300.000 × 5\% = 115.000 đ</span>, còn lại <code>2.185.000 đ</code>.</li>
+<li class="sub-li">Bước 3: Áp mã Voucher khách chọn (<code>FITOS10</code> giảm 10%): giảm thêm <code>218.500 đ</code> <span class="math-inline">→</span> Tổng thanh toán cuối <code>1.966.500 đ</code>, lưu chi tiết vào <code>discount_reason</code> trên hóa đơn.</li>
+</ul>
+<ol>
+<li><strong>Hỏi (Trả hàng):</strong> *Đơn hàng đã thanh toán (<code>PAID</code>) có bấm &quot;Hủy đơn&quot; được không?*</li>
+</ol>
+<ul>
+<li class="sub-li"><strong>Đáp:</strong> Không! <code>RetailOrderService.cancel()</code> chỉ cho phép hủy đơn đang <code>PENDING</code> (chờ thanh toán/xác nhận). Đơn đã <code>PAID</code> bắt buộc phải dùng nghiệp vụ **Trả hàng (<code>createReturn</code>)** tạo đơn đối ứng <code>RETAIL_RETURN</code> (<code>parent_order_id</code> trỏ về đơn gốc), kiểm tra không trả vượt số lượng đã mua, hoàn hàng vào kho và trừ doanh thu thuần trên Hóa đơn &amp; Thống kê.</li>
+</ul>
+<ol>
+<li>**Hỏi (Tìm kiếm nâng cao <code>OR</code>):*<em> </em>Câu SQL tìm kiếm nâng cao <code>OR</code> viết khác <code>AND</code> chỗ nào? Có sợ SQL Injection không?*</li>
+</ol>
+<ul>
+<li class="sub-li"><strong>Đáp:</strong> Trong <code>InvoiceService.search()</code>, mỗi tiêu chí người dùng nhập (Khách hàng, Nhân viên, Mã KM, Khoảng tiền) sinh ra 1 biểu thức điều kiện dùng tham số <code>?</code> (PreparedStatement nên chống tuyệt đối SQL Injection). Các điều kiện con được nối với nhau bằng <code>OR</code> (hoặc <code>AND</code>), nhưng <strong>toàn bộ cụm đó được bọc trong cặp ngoặc đơn</strong> <code>AND (dk1 OR dk2 OR dk3)</code> sau <code>WHERE o.studio_id = ? AND o.status = &#x27;PAID&#x27;</code>, đảm bảo không bao giờ làm lộ hóa đơn của studio khác hay đơn chưa thanh toán.</li>
+</ul>
+<ol>
+<li><strong>Hỏi (Đọc Excel):</strong> <em>Nếu file Excel có 100 dòng mà dòng thứ 50 bị sai định dạng giá tiền thì 49 dòng đầu có bị lưu dở dang vào DB không?</em></li>
+</ol>
+<ul>
+<li class="sub-li"><strong>Đáp:</strong> Không bị lưu dở dang! Hàm <code>ProductWorkbookService.importProducts()</code> vừa parse &amp; kiểm tra hợp lệ toàn bộ 100 dòng vào danh sách <code>entries</code> trước khi ghi, vừa đặt trong <code>@Transactional</code> — nếu bất kỳ dòng nào lỗi sẽ báo rõ <em>&quot;Giá hoặc VAT không hợp lệ ở dòng 50&quot;</em> và rollback 100%.</li>
+</ul>
+<ol>
+<li><strong>Hỏi (Xuất PDF):</strong> <em>Làm sao xuất file PDF tiếng Việt không bị lỗi ô vuông mất dấu?</em></li>
+</ol>
+<ul>
+<li class="sub-li"><strong>Đáp:</strong> <code>AnalyticsExportService</code> và <code>InvoiceService</code> dùng <code>PDType0Font.load(document, fontFile)</code> của <strong>Apache PDFBox</strong> nhúng trực tiếp font TrueType Unicode <code>DejaVuSans.ttf</code> (đã cài sẵn trong <code>backend/Dockerfile</code> qua <code>apk add font-dejavu</code> và hỗ trợ cả <code>Arial.ttf</code> trên macOS/Windows).</li>
+</ul>
+<ol>
+<li><strong>Hỏi (Bảo mật &amp; Phân quyền):</strong> *Nếu Lễ tân tự gõ URL <code>/dashboard/reports</code> hoặc dùng Postman gọi thẳng API <code>/api/analytics/overview</code> thì sao?*</li>
+</ol>
+<ul>
+<li class="sub-li"><strong>Đáp:</strong> Trên giao diện, <code>RoleGuard</code> và <code>portalAccess.ts</code> chặn hiển thị <em>&quot;Quyền truy cập bị giới hạn&quot;</em>. Dưới Backend, <code>AnalyticsController</code> gắn <code>@PreAuthorize(&quot;hasRole(&#x27;MANAGER&#x27;)&quot;)</code> nên Spring Security trả về <code>403 Forbidden</code> ngay từ tầng Filter/Proxy trước khi vào hàm.</li>
+</ul>
+<ol>
+<li><strong>Hỏi (Bảo mật Khách hàng):</strong> <em>Tại sao khách hàng F12 xem Network tab cũng không thấy Mã NV xác nhận đơn?</em></li>
+</ol>
+<ul>
+<li class="sub-li"><strong>Đáp:</strong> Vì <code>PublicStorefrontController</code> và <code>MemberShopController</code> đều chạy qua hàm <code>sanitizeForCustomer()</code> xóa trắng <code>confirmedEmployeeId</code>, <code>confirmedByUserId</code>, <code>confirmedByCode</code>, <code>confirmedByName</code> về <code>null</code> trước khi serialize JSON trả cho client.</li>
+</ul>
+<ol>
+<li><strong>Hỏi (CRM &amp; Thẻ Hội viên):</strong> <em>Khi hội viên tạm dừng (bảo lưu) thẻ tập 10 ngày rồi mở lại thì ngày hết hạn tính sao?</em></li>
+</ol>
+<ul>
+<li class="sub-li"><strong>Đáp:</strong> Trong <code>MembershipService.pause()</code>, khi tạm dừng hệ thống lưu <code>status = &#x27;PAUSED&#x27;</code> và <code>paused_at = today</code>. Khi mở lại (<code>pause = false</code>), hệ thống tính số ngày bảo lưu <code>daysPaused = ChronoUnit.DAYS.between(pausedAt, today)</code> rồi tịnh tiến <code>endDate = endDate.plusDays(daysPaused)</code> để bảo toàn quyền lợi hội viên.</li>
+</ul>
+<ol>
+<li><strong>Hỏi (Đặt lớp &amp; PT):</strong> *Idempotency (<code>completionRef</code>, <code>clientRequestId</code>) trong dự án dùng để giải quyết vấn đề gì?*</li>
+</ol>
+<ul>
+<li class="sub-li"><strong>Đáp:</strong> Giải quyết bài toán mạng chập chờn hoặc nhân viên/HLV bấm đúp nút gửi 2 request giống hệt nhau: ở POS (<code>clientRequestId</code>) hệ thống trả lại đơn vừa tạo chứ không trừ tiền/trừ kho 2 lần; ở buổi dạy PT (<code>completionRef</code> trong <code>PtSessionService</code>) hệ thống không trừ 2 buổi tập của học viên; ở thanh toán (<code>payment_events</code>) không kích hoạt 2 thẻ hội viên trùng.</li>
+</ul>
+<ol>
+<li><strong>Hỏi (Thống kê phân bổ giảm giá theo sản phẩm):</strong> <em>Nếu 1 hóa đơn mua 2 sản phẩm A và B có áp mã giảm giá chung trên tổng hóa đơn, làm sao thống kê doanh thu từng sản phẩm theo Quý khớp với tổng tiền thực thu?</em></li>
+</ol>
+<ul>
+<li class="sub-li"><strong>Đáp:</strong> Trong <code>AnalyticsService.productMatrix()</code>, doanh thu thực thu <code>orderTotal</code> của hóa đơn được **phân bổ theo tỷ trọng (<code>lineTotal * orderTotal / subtotal</code>)** cho từng dòng sản phẩm, và dòng sản phẩm cuối cùng nhận phần <code>remaining</code> còn lại để tổng các dòng luôn khớp chính xác 100% đến từng đồng với tổng hóa đơn!</li>
+</ul>
+<ol>
+<li><strong>Hỏi (AI Microservices):</strong> <em>Nếu tắt container Python AI hoặc mất mạng không gọi được Gemini/OpenAI thì web chính có chết theo không?</em></li>
+</ol>
+<ul>
+<li class="sub-li"><strong>Đáp:</strong> Không! Backend Spring Boot gọi các container FastAPI qua HTTP client có cấu hình timeout ngắn và khối <code>try/catch</code> Fallback tự động tại <code>WorkoutAIService</code> / <code>AiOperationsService</code> / <code>LeadAIClient</code> — nếu AI không phản hồi, hệ thống lập tức chuyển sang bộ quy tắc tính điểm nội bộ (deterministic fallback) để luồng nghiệp vụ phòng tập luôn hoạt động liên tục.</li>
+</ul>
+<hr />
+<h2 id="phần-8-hướng-dẫn-thực-hành-gõ-live-hàm-thống-kê-backend-ăn-chắc-gói-70">Phần 8. Hướng Dẫn Thực Hành Gõ Live Hàm Thống Kê Backend (Ăn Chắc Gói 70%)</h2>
+<div class="alert alert-tip"><div class="alert-title">MẸO HAY</div><div class="alert-body"><strong>Quy trình 4 bước chuẩn khi cô ra đề code tại bàn chấm:</strong><br/>1. Mở sẵn 2 file: <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/analytics/AnalyticsService.java">AnalyticsService.java</span> (để viết hàm SQL/Java) và <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/analytics/AnalyticsController.java">AnalyticsController.java</span> (nếu cô yêu cầu tạo thêm 1 đường dẫn API <code>@GetMapping</code> mới để test).<br/>2. Tận dụng ngay biến <code>jdbc</code> (<code>JdbcTemplate</code>) và <code>StudioContext.currentStudioId()</code> đã có sẵn trong <code>AnalyticsService</code> — <strong>không cần tạo thêm Repository hay Entity mới</strong>!<br/>3. Viết xong lưu file (<code>Cmd + S</code>), mở Terminal chạy đúng 1 lệnh build lại Backend trong ~8 giây:<br/>   ```bash<br/>   docker compose up -d --build backend<br/>   ```<br/>4. Mở trình duyệt hoặc chạy test / <code>curl</code> kiểm tra kết quả JSON trả về ngay trước mặt cô.</div></div>
+<h3 id="mẫu-1-đề-tủ-số-1-thống-kê-top-10-sản-phẩm-có-doanh-thu-cao-nhất-theo-4-quý-của-năm-year">Mẫu 1 (Đề tủ số 1): Thống kê Top 10 sản phẩm có doanh thu cao nhất theo 4 Quý của năm <code>year</code></h3>
+<p>*(Đã có sẵn hàm mẫu <code>top10ProductsByQuarterSql(int year)</code> tại <span class="file-ref" title="file:///Users/dangkhoa/FITOS/backend/src/main/java/com/fitos/analytics/AnalyticsService.java#L298-L327">AnalyticsService.java</span>)*</p>
+<div class="code-box"><div class="code-head"><span>JAVA</span><button type="button" class="copy-btn" onclick="copyCode(this)">Copy</button></div><pre><code>// 1) Viết trong AnalyticsService.java
+@Transactional(readOnly = true)
+public List&lt;MatrixRow&gt; top10ProductsByQuarterSql(int year) {
+    Long studioId = StudioContext.currentStudioId();
+    String sql = &quot;&quot;&quot;
+            SELECT p.id, p.name,
+                   COALESCE(SUM(CASE WHEN EXTRACT(QUARTER FROM COALESCE(o.paid_at, o.created_at)) = 1 THEN oi.total_price ELSE 0 END), 0) AS q1,
+                   COALESCE(SUM(CASE WHEN EXTRACT(QUARTER FROM COALESCE(o.paid_at, o.created_at)) = 2 THEN oi.total_price ELSE 0 END), 0) AS q2,
+                   COALESCE(SUM(CASE WHEN EXTRACT(QUARTER FROM COALESCE(o.paid_at, o.created_at)) = 3 THEN oi.total_price ELSE 0 END), 0) AS q3,
+                   COALESCE(SUM(CASE WHEN EXTRACT(QUARTER FROM COALESCE(o.paid_at, o.created_at)) = 4 THEN oi.total_price ELSE 0 END), 0) AS q4,
+                   COALESCE(SUM(oi.total_price), 0) AS total_year
+            FROM orders o
+            JOIN order_items oi ON oi.order_id = o.id AND oi.studio_id = o.studio_id
+            JOIN products p ON p.id = oi.product_id AND p.studio_id = o.studio_id
+            WHERE o.studio_id = ?
+              AND o.status = &#x27;PAID&#x27;
+              AND o.order_type &lt;&gt; &#x27;RETAIL_RETURN&#x27;
+              AND EXTRACT(YEAR FROM COALESCE(o.paid_at, o.created_at)) = ?
+            GROUP BY p.id, p.name
+            ORDER BY total_year DESC
+            LIMIT 10
+            &quot;&quot;&quot;;
+    return jdbc.query(sql, (rs, row) -&gt; new MatrixRow(
+            rs.getLong(&quot;id&quot;),
+            rs.getString(&quot;name&quot;),
+            List.of(rs.getBigDecimal(&quot;q1&quot;), rs.getBigDecimal(&quot;q2&quot;), rs.getBigDecimal(&quot;q3&quot;), rs.getBigDecimal(&quot;q4&quot;)),
+            rs.getBigDecimal(&quot;total_year&quot;)
+    ), studioId, year);
+}
+
+// 2) Nếu cô bảo gắn lên API trong AnalyticsController.java:
+@GetMapping(&quot;/top10-products&quot;)
+public List&lt;AnalyticsDtos.MatrixRow&gt; top10Products(@RequestParam(defaultValue = &quot;2026&quot;) int year) {
+    return service.top10ProductsByQuarterSql(year);
+}</code></pre></div>
+<h3 id="mẫu-2-đề-tủ-số-2-thống-kê-tổng-tiền-bán-hàng-của-từng-nhân-viên-theo-quý-hoặc-tháng-trong-năm-year">Mẫu 2 (Đề tủ số 2): Thống kê Tổng tiền bán hàng của từng Nhân viên theo Quý (hoặc Tháng) trong năm <code>year</code></h3>
+<div class="code-box"><div class="code-head"><span>JAVA</span><button type="button" class="copy-btn" onclick="copyCode(this)">Copy</button></div><pre><code>@Transactional(readOnly = true)
+public List&lt;MatrixRow&gt; employeeSalesByQuarter(int year) {
+    Long studioId = StudioContext.currentStudioId();
+    String sql = &quot;&quot;&quot;
+            SELECT se.id,
+                   &#x27;[&#x27; || se.employee_code || &#x27;] &#x27; || se.full_name AS emp_name,
+                   COALESCE(SUM(CASE WHEN EXTRACT(QUARTER FROM COALESCE(o.paid_at, o.created_at)) = 1 THEN o.total_amount ELSE 0 END), 0) AS q1,
+                   COALESCE(SUM(CASE WHEN EXTRACT(QUARTER FROM COALESCE(o.paid_at, o.created_at)) = 2 THEN o.total_amount ELSE 0 END), 0) AS q2,
+                   COALESCE(SUM(CASE WHEN EXTRACT(QUARTER FROM COALESCE(o.paid_at, o.created_at)) = 3 THEN o.total_amount ELSE 0 END), 0) AS q3,
+                   COALESCE(SUM(CASE WHEN EXTRACT(QUARTER FROM COALESCE(o.paid_at, o.created_at)) = 4 THEN o.total_amount ELSE 0 END), 0) AS q4,
+                   COALESCE(SUM(o.total_amount), 0) AS total_sales
+            FROM orders o
+            JOIN studio_employees se ON se.id = o.confirmed_employee_id AND se.studio_id = o.studio_id
+            WHERE o.studio_id = ?
+              AND o.status = &#x27;PAID&#x27;
+              AND o.order_type &lt;&gt; &#x27;RETAIL_RETURN&#x27;
+              AND EXTRACT(YEAR FROM COALESCE(o.paid_at, o.created_at)) = ?
+            GROUP BY se.id, se.employee_code, se.full_name
+            ORDER BY total_sales DESC
+            &quot;&quot;&quot;;
+    return jdbc.query(sql, (rs, row) -&gt; new MatrixRow(
+            rs.getLong(&quot;id&quot;),
+            rs.getString(&quot;emp_name&quot;),
+            List.of(rs.getBigDecimal(&quot;q1&quot;), rs.getBigDecimal(&quot;q2&quot;), rs.getBigDecimal(&quot;q3&quot;), rs.getBigDecimal(&quot;q4&quot;)),
+            rs.getBigDecimal(&quot;total_sales&quot;)
+    ), studioId, year);
+}</code></pre></div>
+<ul>
+<li><strong>Biến thể cực dễ nếu cô đổi đề ngay tại chỗ:</strong></li>
+<li class="sub-li">Nếu cô bảo <strong>&quot;Thống kê tổng tiền mua hàng của từng Khách hàng theo 4 Quý&quot;</strong>: chỉ đổi đúng dòng <code>JOIN studio_employees se ...</code> thành <code>JOIN customers c ON c.id = o.customer_id AND c.studio_id = o.studio_id</code> và <code>GROUP BY c.id, c.full_name</code>!</li>
+<li class="sub-li">Nếu cô bảo **&quot;Thống kê theo Tháng từ tháng <code>m1</code> đến tháng <code>m2</code>&quot;**: đổi <code>EXTRACT(QUARTER ...)</code> thành <code>EXTRACT(MONTH FROM COALESCE(o.paid_at, o.created_at)) BETWEEN ? AND ?</code>!</li>
+</ul>
+<h3 id="mẫu-3-đề-tủ-số-3-thống-kê-tổng-thu-tổng-chi-lợi-nhuận-theo-12-tháng-hoặc-3-năm-gần-nhất">Mẫu 3 (Đề tủ số 3): Thống kê Tổng Thu – Tổng Chi – Lợi nhuận theo 12 Tháng (hoặc 3 Năm gần nhất)</h3>
+<div class="code-box"><div class="code-head"><span>JAVA</span><button type="button" class="copy-btn" onclick="copyCode(this)">Copy</button></div><pre><code>@Transactional(readOnly = true)
+public List&lt;Period&gt; incomeExpenseByMonth(int year) {
+    Long studioId = StudioContext.currentStudioId();
+    List&lt;Period&gt; result = new ArrayList&lt;&gt;();
+    for (int month = 1; month &lt;= 12; month++) {
+        BigDecimal thu = jdbc.queryForObject(&quot;&quot;&quot;
+                SELECT COALESCE(SUM(total_amount), 0) FROM orders
+                WHERE studio_id = ? AND status = &#x27;PAID&#x27; AND order_type &lt;&gt; &#x27;RETAIL_RETURN&#x27;
+                  AND EXTRACT(YEAR FROM COALESCE(paid_at, created_at)) = ?
+                  AND EXTRACT(MONTH FROM COALESCE(paid_at, created_at)) = ?
+                &quot;&quot;&quot;, BigDecimal.class, studioId, year, month);
+
+        BigDecimal chi = jdbc.queryForObject(&quot;&quot;&quot;
+                SELECT COALESCE(SUM(total_amount), 0) FROM purchase_receipts
+                WHERE studio_id = ? AND status = &#x27;CONFIRMED&#x27;
+                  AND EXTRACT(YEAR FROM confirmed_at) = ?
+                  AND EXTRACT(MONTH FROM confirmed_at) = ?
+                &quot;&quot;&quot;, BigDecimal.class, studioId, year, month);
+
+        result.add(new Period(String.format(&quot;T%02d/%d&quot;, month, year), thu, chi, thu.subtract(chi)));
+    }
+    return result;
+}</code></pre></div>
+<h3 id="mẫu-4-đề-biến-tấu-cô-hay-thử-thách-tư-duy-thống-kê-số-hóa-đơn-tổng-tiền-theo-từng-phương-thức-thanh-toán-hoặc-theo-từng-loại-khuyến-mãi-trong-khoảng-ngày-fromto">Mẫu 4 (Đề biến tấu cô hay thử thách tư duy): Thống kê Số hóa đơn &amp; Tổng tiền theo từng Phương thức Thanh toán hoặc theo từng Loại Khuyến mãi trong khoảng ngày <code>from..to</code></h3>
+<div class="code-box"><div class="code-head"><span>JAVA</span><button type="button" class="copy-btn" onclick="copyCode(this)">Copy</button></div><pre><code>public record PaymentStatRow(String method, long orderCount, BigDecimal totalRevenue) {}
+
+@Transactional(readOnly = true)
+public List&lt;PaymentStatRow&gt; revenueByPaymentMethod(LocalDate from, LocalDate to) {
+    Long studioId = StudioContext.currentStudioId();
+    Timestamp startTs = Timestamp.from(from.atStartOfDay(ZONE).toInstant());
+    Timestamp endTs = Timestamp.from(to.plusDays(1).atStartOfDay(ZONE).toInstant());
+
+    String sql = &quot;&quot;&quot;
+            SELECT COALESCE(p.payment_method, o.preferred_payment_method, &#x27;CASH&#x27;) AS method,
+                   COUNT(DISTINCT o.id) AS order_count,
+                   COALESCE(SUM(o.total_amount), 0) AS total_revenue
+            FROM orders o
+            LEFT JOIN payments p ON p.order_id = o.id AND p.status = &#x27;SUCCESS&#x27;
+            WHERE o.studio_id = ?
+              AND o.status = &#x27;PAID&#x27;
+              AND o.order_type &lt;&gt; &#x27;RETAIL_RETURN&#x27;
+              AND COALESCE(o.paid_at, o.created_at) &gt;= ?
+              AND COALESCE(o.paid_at, o.created_at) &lt; ?
+            GROUP BY COALESCE(p.payment_method, o.preferred_payment_method, &#x27;CASH&#x27;)
+            ORDER BY total_revenue DESC
+            &quot;&quot;&quot;;
+    return jdbc.query(sql, (rs, row) -&gt; new PaymentStatRow(
+            rs.getString(&quot;method&quot;),
+            rs.getLong(&quot;order_count&quot;),
+            rs.getBigDecimal(&quot;total_revenue&quot;)
+    ), studioId, startTs, endTs);
+}</code></pre></div>
+<hr />
+<h2 id="lời-khuyên-cuối-cùng-trước-khi-lên-chấm-gói-70">Lời Khuyên Cuối Cùng Trước Khi Lên Chấm Gói 70%</h2>
+<ol>
+<li><strong>Đọc kỹ Phần 2 (ERD 42 bảng) &amp; Phần 4 (11 Phân hệ) 2 lượt:</strong> Bạn không cần thuộc từng dòng CSS của 100 file, chỉ cần nắm chắc <strong>luồng đi của dữ liệu qua 3 lớp</strong> và dùng <strong>Phần 5 (Bản đồ file code)</strong> để mở đúng file ngay khi cô gọi tên chức năng.</li>
+<li><strong>Tập gõ chay 4 Mẫu Hàm Thống Kê ở Phần 8</strong> vào cuối file <code>AnalyticsService.java</code> ít nhất 2 lần không nhìn tài liệu — cả 4 mẫu đều chung một khung <code>jdbc.query(...)</code> nên chỉ mất 20 phút luyện tay là bạn tự tin tuyệt đối 100%!</li>
+</ol>
+    </main>
+  </div>
+
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+    mermaid.initialize({ startOnLoad: true, theme: 'neutral' });
+  </script>
+  <script>
+    function copyCode(btn) {
+      const code = btn.closest('.code-box').querySelector('pre').innerText;
+      navigator.clipboard.writeText(code).then(() => {
+        const prev = btn.textContent;
+        btn.textContent = 'Đã copy ✓';
+        setTimeout(() => btn.textContent = prev, 1500);
+      });
+    }
+    function filterToc(query) {
+      const q = query.trim().toLowerCase();
+      document.querySelectorAll('.toc-link').forEach((el) => {
+        el.style.display = !q || el.textContent.toLowerCase().includes(q) ? 'block' : 'none';
+      });
+    }
+    document.querySelectorAll('.toc-link').forEach((a) => {
+      a.addEventListener('click', () => {
+        document.querySelector('.sidebar').classList.remove('open');
+      });
+    });
+  </script>
+</body>
+</html>
