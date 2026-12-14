@@ -8,6 +8,7 @@ import com.fitos.model.Customer;
 import com.fitos.model.Order;
 import com.fitos.model.Product;
 import com.fitos.model.User;
+import com.fitos.promotion.PromotionDtos.CartItemInput;
 import com.fitos.promotion.PromotionDtos.PreviewPricingRequest;
 import com.fitos.promotion.PromotionDtos.PricingPreviewResponse;
 import com.fitos.promotion.PromotionDtos.PromotionResponse;
@@ -112,6 +113,7 @@ public class MemberShopController {
 
         BigDecimal subtotal = BigDecimal.ZERO;
         int totalQty = 0;
+        List<CartItemInput> promoItems = new java.util.ArrayList<>();
         for (RetailOrderItemRequest line : req.items()) {
             int qty = line.getQuantity() == null ? 1 : line.getQuantity();
             if (line.getProductId() != null) {
@@ -119,11 +121,13 @@ public class MemberShopController {
                         .orElseThrow(() -> new BadRequestException("Sản phẩm không tồn tại"));
                 subtotal = subtotal.add(p.getSellPrice().multiply(BigDecimal.valueOf(qty)));
                 totalQty += qty;
+                promoItems.add(new CartItemInput(p.getId(), p.getCategoryId(), null, qty, p.getSellPrice()));
             } else if (line.getPlanId() != null) {
                 var plan = servicePlanRepository.findByIdAndStudioId(line.getPlanId(), studioId)
                         .orElseThrow(() -> new BadRequestException("Gói dịch vụ không tồn tại"));
                 subtotal = subtotal.add(plan.getPrice().multiply(BigDecimal.valueOf(qty)));
                 totalQty += qty;
+                promoItems.add(new CartItemInput(null, null, plan.getId(), qty, plan.getPrice()));
             }
         }
         subtotal = subtotal.setScale(2, RoundingMode.HALF_UP);
@@ -133,7 +137,8 @@ public class MemberShopController {
                 subtotal,
                 Math.max(1, totalQty),
                 req.discountCode(),
-                null
+                null,
+                promoItems
         ));
     }
 

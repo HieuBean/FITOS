@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import RoleGuard from '@/components/RoleGuard';
 import api from '@/lib/api';
 import { formatCurrency } from '@/lib/contracts';
@@ -59,19 +59,56 @@ const QUARTER_COLORS = ['#8BBE43', '#2E8B57', '#E09F1F', '#3A5B61'];
 const inputClass = 'h-10 rounded-lg border border-[#D2D7CA] bg-white px-3 text-sm text-[#171B16] focus:border-[#657F00] focus:outline-none focus:ring-2 focus:ring-[#D7FF3F]';
 const buttonClass = 'h-10 rounded-lg px-4 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#526B00] disabled:opacity-50';
 const money = (value: number | null | undefined) => formatCurrency(Number(value ?? 0));
+const moneyPlain = (value: number | null | undefined) =>
+  Math.round(Number(value ?? 0)).toLocaleString('vi-VN');
+const moneyCompact = (value: number | null | undefined) => {
+  const n = Number(value ?? 0);
+  if (Math.abs(n) >= 1_000_000_000) return `${(n / 1_000_000_000).toFixed(2).replace('.', ',')} tỷ`;
+  if (Math.abs(n) >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace('.', ',')} tr`;
+  if (Math.abs(n) >= 1_000) return `${Math.round(n / 1_000)}k`;
+  return `${Math.round(n)}`;
+};
 const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
 const dayEnd = (year: number, month: number) => new Date(Date.UTC(year, month, 0)).getUTCDate();
 const dateOnly = (value: string) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(value));
 
-function SummaryCard({ label, value, tone = 'plain' }: { label: string; value: string; tone?: 'plain' | 'positive' | 'negative' }) {
+function SummaryCard({
+  label,
+  value,
+  sublabel,
+  tone = 'plain',
+}: {
+  label: string;
+  value: string;
+  sublabel?: string;
+  tone?: 'plain' | 'positive' | 'negative';
+}) {
   return <div className="rounded-xl border border-[#DEE2D5] bg-[#F9FAF6] p-4">
     <p className="text-sm text-[#5A6254]">{label}</p>
     <p className={`mt-2 text-xl font-bold tabular-nums ${tone === 'positive' ? 'text-[#246D44]' : tone === 'negative' ? 'text-[#B23732]' : 'text-[#171B16]'}`}>{value}</p>
+    {sublabel && <p className="mt-1 text-xs font-medium text-[#5E625A]">{sublabel}</p>}
   </div>;
 }
 
-function MatrixTable({ matrix, firstLabel, filter = '', onCellDoubleClick }: { matrix: Matrix; firstLabel: string;
-  filter?: string; onCellDoubleClick?: (row: MatrixRow, column: number) => void }) {
+function MatrixTable({
+  matrix,
+  firstLabel,
+  filter = '',
+  compact = false,
+  showRank = false,
+  plainCurrency = false,
+  unitNote,
+  onCellDoubleClick,
+}: {
+  matrix: Matrix;
+  firstLabel: string;
+  filter?: string;
+  compact?: boolean;
+  showRank?: boolean;
+  plainCurrency?: boolean;
+  unitNote?: string;
+  onCellDoubleClick?: (row: MatrixRow, column: number) => void;
+}) {
   const [sort, setSort] = useState<{ index: number; ascending: boolean }>({ index: -1, ascending: false });
   const rows = useMemo(() => {
     const matching = matrix.rows.filter((row) => row.name.toLocaleLowerCase('vi').includes(filter.toLocaleLowerCase('vi')));
@@ -84,25 +121,62 @@ function MatrixTable({ matrix, firstLabel, filter = '', onCellDoubleClick }: { m
   const totals = filter ? matrix.columns.map((_, index) => rows.reduce((sum, row) => sum + Number(row.values[index] ?? 0), 0)) : matrix.totals;
   const grandTotal = filter ? rows.reduce((sum, row) => sum + Number(row.total), 0) : matrix.grandTotal;
   const changeSort = (index: number) => setSort((current) => ({ index, ascending: current.index === index ? !current.ascending : false }));
-  return <div className="overflow-x-auto rounded-xl border border-[#E0E4DA] bg-white">
-    <table className="w-full min-w-[620px] text-sm">
+  const fmt = plainCurrency ? moneyPlain : money;
+  return <div className={`overflow-x-auto rounded-xl border border-[#E0E4DA] bg-white ${compact ? 'flex h-full flex-col' : ''}`}>
+    {unitNote && (
+      <div className="flex items-center justify-between border-b border-[#E7EAE2] bg-[#FAFBF8] px-3 py-2 text-[11px] text-[#5E625A]">
+        <span>Bấm đúp vào ô số liệu để xem danh sách hóa đơn chi tiết</span>
+        <span className="font-semibold text-[#37422C]">{unitNote}</span>
+      </div>
+    )}
+    <table className={compact ? 'w-full min-w-[520px] lg:min-w-0 text-sm' : 'w-full min-w-[620px] text-sm'}>
       <thead className="bg-[#F2F5EA] text-[#37422C]"><tr>
-        <th scope="col" className="sticky left-0 bg-[#F2F5EA] px-4 py-3 text-left font-bold">{firstLabel}</th>
-        {matrix.columns.map((column, index) => <th key={column} scope="col" className="px-3 py-3 text-right">
+        <th scope="col" className={`sticky left-0 bg-[#F2F5EA] py-3 text-left font-bold ${compact ? 'px-3' : 'px-4'}`}>{firstLabel}</th>
+        {matrix.columns.map((column, index) => <th key={column} scope="col" className={`whitespace-nowrap py-3 text-right ${compact ? 'px-2' : 'px-3'}`}>
           <button type="button" onClick={() => changeSort(index)} className="font-bold underline-offset-2 hover:underline" aria-label={`Sắp xếp theo ${column}`}>{column}</button>
         </th>)}
-        <th scope="col" className="px-4 py-3 text-right"><button type="button" onClick={() => changeSort(-1)} className="font-bold">TC</button></th>
+        <th scope="col" className={`whitespace-nowrap border-l border-[#DEE2D5] bg-[#E9EFE0] py-3 text-right ${compact ? 'px-3' : 'px-4'}`}><button type="button" onClick={() => changeSort(-1)} className="font-bold">TC</button></th>
       </tr></thead>
       <tbody>
-        {rows.map((row) => <tr key={row.id ?? row.name} className="border-t border-[#E7EAE2] even:bg-[#FAFBF8]">
-          <th scope="row" className="sticky left-0 bg-inherit px-4 py-3 text-left font-medium">{row.name}</th>
-          {row.values.map((value, index) => <td key={index} onDoubleClick={() => onCellDoubleClick?.(row, index)} title="Bấm đúp để xem hóa đơn" className="cursor-pointer px-3 py-3 text-right font-mono text-xs tabular-nums hover:bg-[#EEF5DD]">{money(value)}</td>)}
-          <td className="px-4 py-3 text-right font-mono text-xs font-bold tabular-nums">{money(row.total)}</td>
+        {rows.map((row, rowIdx) => <tr key={row.id ?? row.name} className="border-t border-[#E7EAE2] even:bg-[#FAFBF8]">
+          <th scope="row" className={`sticky left-0 bg-inherit py-3 text-left font-medium ${compact ? 'max-w-[205px] px-3 text-xs xl:text-sm' : 'px-4'}`}>
+            <div className="flex items-center gap-2">
+              {showRank && (
+                <span
+                  className={`inline-flex h-5 min-w-[24px] shrink-0 items-center justify-center rounded-full px-1.5 text-[10px] font-bold tabular-nums ${
+                    rowIdx < 3 ? 'bg-[#171B16] text-[#D7FF3F]' : 'bg-[#EEF1E8] text-[#495244]'
+                  }`}
+                >
+                  #{rowIdx + 1}
+                </span>
+              )}
+              <span className="leading-snug">{row.name}</span>
+            </div>
+          </th>
+          {row.values.map((value, index) => {
+            const isZero = Number(value ?? 0) === 0;
+            return (
+              <td
+                key={index}
+                onDoubleClick={() => onCellDoubleClick?.(row, index)}
+                title={`${row.name} · ${matrix.columns[index]}: ${money(value)} (Bấm đúp để xem hóa đơn)`}
+                className={`cursor-pointer whitespace-nowrap py-3 text-right font-mono tabular-nums hover:bg-[#EEF5DD] ${compact ? 'px-2 text-[11px] xl:text-xs' : 'px-3 text-xs'} ${isZero ? 'text-[#A4AB9E]' : 'text-[#171B16]'}`}
+              >
+                {fmt(value)}
+              </td>
+            );
+          })}
+          <td
+            title={`${row.name} · Tổng cộng: ${money(row.total)}`}
+            className={`whitespace-nowrap border-l border-[#E7EAE2] bg-[#F7F9F2] py-3 text-right font-mono font-bold tabular-nums text-[#171B16] ${compact ? 'px-3 text-[11px] xl:text-xs' : 'px-4 text-xs'}`}
+          >
+            {fmt(row.total)}
+          </td>
         </tr>)}
         <tr className="sticky bottom-0 border-t-2 border-[#B8C4A2] bg-[#F1F9DC] font-bold">
-          <th scope="row" className="sticky left-0 bg-[#F1F9DC] px-4 py-3 text-left">TC</th>
-          {totals.map((value, index) => <td key={index} className="px-3 py-3 text-right font-mono text-xs tabular-nums">{money(value)}</td>)}
-          <td className="px-4 py-3 text-right font-mono text-xs tabular-nums">{money(grandTotal)}</td>
+          <th scope="row" className={`sticky left-0 bg-[#F1F9DC] py-3 text-left ${compact ? 'px-3 text-xs xl:text-sm' : 'px-4'}`}>TC</th>
+          {totals.map((value, index) => <td key={index} className={`whitespace-nowrap py-3 text-right font-mono tabular-nums ${compact ? 'px-2 text-[11px] xl:text-xs' : 'px-3 text-xs'}`}>{fmt(value)}</td>)}
+          <td className={`whitespace-nowrap border-l border-[#C9D6B0] bg-[#E8F4C8] py-3 text-right font-mono tabular-nums ${compact ? 'px-3 text-[11px] xl:text-xs' : 'px-4 text-xs'}`}>{fmt(grandTotal)}</td>
         </tr>
       </tbody>
     </table>
@@ -143,6 +217,8 @@ function ReportsContent() {
   const [drillPage, setDrillPage] = useState(0);
   const [drillRows, setDrillRows] = useState<TransactionPage | null>(null);
   const [drillError, setDrillError] = useState(false);
+  const periodChartRef = useRef<HTMLDivElement | null>(null);
+  const [periodChartSize, setPeriodChartSize] = useState({ width: 0, height: 192 });
   const invalidDates = !from || !to || from > to;
   const invalidYears = fromYear > toYear;
 
@@ -288,11 +364,42 @@ function ReportsContent() {
     return overview.products;
   }, [overview, top10Only]);
 
-  const maxQuarterProductVal = useMemo(() => {
-    return Math.max(1, ...top10ProductsRows.flatMap((r) => r.values.map((v) => Number(v || 0))));
+  const maxProductTotal = useMemo(() => {
+    return Math.max(1, ...top10ProductsRows.map((r) => Number(r.total || 0)));
   }, [top10ProductsRows]);
 
   const maxChart = Math.max(1, ...periods.flatMap((item) => [Number(item.income), Number(item.expense)]));
+  const isSideBySidePeriod = mode === 'quarters' || mode === 'years';
+
+  useEffect(() => {
+    if (tab !== 'period') return;
+    const el = periodChartRef.current;
+    if (!el) return;
+    const updateSize = () => {
+      setPeriodChartSize({ width: el.clientWidth, height: el.clientHeight });
+    };
+    updateSize();
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver((entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        setPeriodChartSize({
+          width: Math.round(entry.contentRect.width),
+          height: Math.round(entry.contentRect.height),
+        });
+      });
+      observer.observe(el);
+      return () => observer.disconnect();
+    }
+    window.addEventListener('resize', updateSize);
+    return () => window.removeEventListener('resize', updateSize);
+  }, [tab, mode, periods.length]);
+
+  const periodBarMaxPx = isSideBySidePeriod
+    ? Math.max(120, Math.min(220, (periodChartSize.height || 192) - 34))
+    : 150;
+  const periodBarWidthClass =
+    isSideBySidePeriod && periodChartSize.width > 0 && periodChartSize.width < 340 ? 'w-3' : 'w-4';
   const yearOptions = availableYears.includes(year) ? availableYears : [...availableYears, year].sort((a, b) => a - b);
 
   return <main aria-label="Trang báo cáo thống kê" className="min-h-screen bg-[#F5F5F0] text-[#171B16]">
@@ -351,13 +458,28 @@ function ReportsContent() {
 
           {tab === 'products' && <>
             <label className="flex min-w-[220px] flex-1 flex-col gap-1 text-sm font-medium">Tìm sản phẩm<input type="search" value={productSearch} onChange={(event) => setProductSearch(event.target.value)} placeholder="Tên sản phẩm" className={inputClass} /></label>
-            <button
-              type="button"
-              onClick={() => setTop10Only((v) => !v)}
-              className={`${buttonClass} border ${top10Only ? 'border-[#171B16] bg-[#171B16] text-[#D7FF3F]' : 'border-[#D2D7CA] bg-white text-[#171B16]'}`}
-            >
-              {top10Only ? '★ Đang lọc Top 10 SP' : 'Hiện tất cả SP'}
-            </button>
+            <div role="group" aria-label="Chế độ lọc sản phẩm" className="inline-flex h-10 items-center rounded-lg border border-[#D2D7CA] bg-[#F5F7F1] p-1">
+              <button
+                type="button"
+                aria-pressed={top10Only}
+                onClick={() => setTop10Only(true)}
+                className={`h-8 rounded-md px-3 text-xs font-semibold transition-colors ${
+                  top10Only ? 'bg-[#171B16] text-[#D7FF3F] shadow-xs' : 'text-[#495244] hover:text-[#171B16]'
+                }`}
+              >
+                Top 10 SP
+              </button>
+              <button
+                type="button"
+                aria-pressed={!top10Only}
+                onClick={() => setTop10Only(false)}
+                className={`h-8 rounded-md px-3 text-xs font-semibold transition-colors ${
+                  !top10Only ? 'bg-[#171B16] text-[#D7FF3F] shadow-xs' : 'text-[#495244] hover:text-[#171B16]'
+                }`}
+              >
+                Tất cả SP
+              </button>
+            </div>
           </>}
 
           <button type="button" onClick={applyFilters} disabled={loading || (tab === 'day' && invalidDates) || (tab === 'people' && peoplePeriod === 'years' && invalidYears)} className={`${buttonClass} bg-[#D7FF3F] text-[#171B16]`}>Thống kê</button>
@@ -420,10 +542,86 @@ function ReportsContent() {
       {tab === 'period' && <section role="tabpanel" id="panel-period" aria-labelledby="tab-period" className="space-y-5">
         {periods.every((row) => Number(row.income) === 0 && Number(row.expense) === 0) && <p className="rounded-lg border border-[#DEE2D5] bg-white p-4 text-sm text-[#697165]">Không có dữ liệu trong khoảng đã chọn.</p>}
         <div className="grid gap-3 sm:grid-cols-3"><SummaryCard label="Tổng thu" value={money(periods.reduce((sum, row) => sum + Number(row.income), 0))} /><SummaryCard label="Tổng chi" value={money(periods.reduce((sum, row) => sum + Number(row.expense), 0))} /><SummaryCard label="Lợi nhuận (thu − chi)" value={money(periods.reduce((sum, row) => sum + Number(row.balance), 0))} tone={periods.reduce((sum, row) => sum + Number(row.balance), 0) < 0 ? 'negative' : 'positive'} /></div>
-        <div className="overflow-x-auto rounded-xl border border-[#DADDD3] bg-white"><table className="w-full min-w-[700px] text-sm"><thead className="bg-[#F2F5EA]"><tr><th scope="col" className="px-4 py-3 text-left">{mode === 'years' ? 'Năm' : applied.year}</th>{periods.map((row) => <th scope="col" key={row.label} className="px-3 py-3 text-right">{mode === 'months' ? `T${row.label.slice(0, 2)}` : row.label}</th>)}<th scope="col" className="px-4 py-3 text-right">TC</th></tr></thead><tbody>
-          {([['Tổng thu (HD)', 'income'], ['Tổng chi (PNH)', 'expense'], ['Lợi nhuận', 'balance']] as const).map(([label, key]) => { const total = periods.reduce((sum, row) => sum + Number(row[key]), 0); return <tr key={key} className="border-t border-[#E7EAE2] even:bg-[#FAFBF8]"><th scope="row" className="whitespace-nowrap px-4 py-3 text-left font-semibold">{label}</th>{periods.map((row) => <td key={row.label} onDoubleClick={() => openDrill({ label: `${label} · ${row.label}`, ...periodDates(row), kind: key === 'income' ? 'SALE' : key === 'expense' ? 'PURCHASE' : undefined })} title="Bấm đúp để xem hóa đơn" className={`cursor-pointer px-3 py-3 text-right font-mono text-xs tabular-nums hover:bg-[#EEF5DD] ${key === 'balance' ? Number(row.balance) < 0 ? 'text-[#B23732]' : 'text-[#246D44]' : ''}`}>{money(row[key])}</td>)}<td className={`px-4 py-3 text-right font-mono text-xs font-bold ${key === 'balance' ? total < 0 ? 'text-[#B23732]' : 'text-[#246D44]' : ''}`}>{money(total)}</td></tr>; })}
-        </tbody></table></div>
-        <section aria-label="Biểu đồ thu chi" className="rounded-xl border border-[#DADDD3] bg-white p-5"><h3 className="font-bold">Thu và chi theo kỳ ({mode === 'months' ? '12 Tháng' : mode === 'quarters' ? '4 Quý' : 'Các năm gần nhất'})</h3><div className="mt-5 flex h-48 min-w-0 items-end gap-2 overflow-x-auto border-b border-[#DADDD3] pb-1">{periods.map((row) => <div key={row.label} className="flex h-full min-w-[58px] flex-1 flex-col justify-end"><div className="flex h-[160px] items-end justify-center gap-1"><div title={`${row.label} thu ${money(row.income)}`} className="w-4 rounded-t bg-[#8BBE43]" style={{ height: `${Math.max(2, Number(row.income) / maxChart * 150)}px` }} /><div title={`${row.label} chi ${money(row.expense)}`} className="w-4 rounded-t bg-[#3A5B61]" style={{ height: `${Math.max(2, Number(row.expense) / maxChart * 150)}px` }} /></div><span className="mt-1 text-center text-xs">{mode === 'months' ? `T${row.label.slice(0, 2)}` : row.label}</span></div>)}</div><p className="mt-3 text-xs text-[#5E625A]"><span className="mr-4 text-[#598326]">■ Tổng Thu (Hóa đơn bán hàng)</span><span className="text-[#3A5B61]">■ Tổng Chi (Phiếu nhập hàng)</span></p></section>
+        <div
+          data-testid="period-table-chart-layout"
+          className={
+            isSideBySidePeriod
+              ? 'grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,55fr)_minmax(0,45fr)] lg:items-stretch'
+              : 'space-y-5'
+          }
+        >
+          <div className={`overflow-x-auto rounded-xl border border-[#DADDD3] bg-white ${isSideBySidePeriod ? 'flex h-full flex-col' : ''}`}>
+            <table className={isSideBySidePeriod ? 'w-full text-sm' : 'w-full min-w-[700px] text-sm'}>
+              <thead className="bg-[#F2F5EA]">
+                <tr>
+                  <th scope="col" className={`whitespace-nowrap py-3 text-left ${isSideBySidePeriod ? 'px-2.5' : 'px-4'}`}>{mode === 'years' ? 'Năm' : applied.year}</th>
+                  {periods.map((row) => (
+                    <th scope="col" key={row.label} className={`whitespace-nowrap py-3 text-right ${isSideBySidePeriod ? 'px-1.5' : 'px-3'}`}>
+                      {mode === 'months' ? `T${row.label.slice(0, 2)}` : row.label}
+                    </th>
+                  ))}
+                  <th scope="col" className={`whitespace-nowrap py-3 text-right ${isSideBySidePeriod ? 'px-2.5' : 'px-4'}`}>TC</th>
+                </tr>
+              </thead>
+              <tbody>
+                {([['Tổng thu (HD)', 'income'], ['Tổng chi (PNH)', 'expense'], ['Lợi nhuận', 'balance']] as const).map(([label, key]) => {
+                  const total = periods.reduce((sum, row) => sum + Number(row[key]), 0);
+                  return (
+                    <tr key={key} className="border-t border-[#E7EAE2] even:bg-[#FAFBF8]">
+                      <th scope="row" className={`whitespace-nowrap py-3 text-left font-semibold ${isSideBySidePeriod ? 'px-2.5 text-xs xl:text-sm' : 'px-4'}`}>{label}</th>
+                      {periods.map((row) => (
+                        <td
+                          key={row.label}
+                          onDoubleClick={() => openDrill({ label: `${label} · ${row.label}`, ...periodDates(row), kind: key === 'income' ? 'SALE' : key === 'expense' ? 'PURCHASE' : undefined })}
+                          title="Bấm đúp để xem hóa đơn"
+                          className={`cursor-pointer whitespace-nowrap py-3 text-right font-mono tabular-nums hover:bg-[#EEF5DD] ${isSideBySidePeriod ? 'px-1.5 text-[11px] xl:text-xs' : 'px-3 text-xs'} ${key === 'balance' ? Number(row.balance) < 0 ? 'text-[#B23732]' : 'text-[#246D44]' : ''}`}
+                        >
+                          {money(row[key])}
+                        </td>
+                      ))}
+                      <td className={`whitespace-nowrap py-3 text-right font-mono font-bold tabular-nums ${isSideBySidePeriod ? 'px-2.5 text-[11px] xl:text-xs' : 'px-4 text-xs'} ${key === 'balance' ? total < 0 ? 'text-[#B23732]' : 'text-[#246D44]' : ''}`}>
+                        {money(total)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <section
+            aria-label="Biểu đồ thu chi"
+            className={`rounded-xl border border-[#DADDD3] bg-white p-5 ${isSideBySidePeriod ? 'flex h-full min-w-0 flex-col justify-between' : ''}`}
+          >
+            <h3 className="font-bold">Thu và chi theo kỳ ({mode === 'months' ? '12 Tháng' : mode === 'quarters' ? '4 Quý' : 'Các năm gần nhất'})</h3>
+            <div
+              ref={periodChartRef}
+              className={`mt-5 flex min-w-0 items-end border-b border-[#DADDD3] pb-1 ${
+                isSideBySidePeriod
+                  ? 'min-h-[12rem] flex-1 gap-1.5 overflow-hidden'
+                  : 'h-48 gap-2 overflow-x-auto'
+              }`}
+            >
+              {periods.map((row) => (
+                <div key={row.label} className={`flex h-full flex-1 flex-col justify-end ${isSideBySidePeriod ? 'min-w-0' : 'min-w-[58px]'}`}>
+                  <div className="flex items-end justify-center gap-1" style={{ height: `${periodBarMaxPx + 10}px` }}>
+                    <div
+                      title={`${row.label} thu ${money(row.income)}`}
+                      className={`${periodBarWidthClass} rounded-t bg-[#8BBE43] transition-[height] duration-200`}
+                      style={{ height: `${Math.max(2, (Number(row.income) / maxChart) * periodBarMaxPx)}px` }}
+                    />
+                    <div
+                      title={`${row.label} chi ${money(row.expense)}`}
+                      className={`${periodBarWidthClass} rounded-t bg-[#3A5B61] transition-[height] duration-200`}
+                      style={{ height: `${Math.max(2, (Number(row.expense) / maxChart) * periodBarMaxPx)}px` }}
+                    />
+                  </div>
+                  <span className="mt-1 truncate text-center text-xs">{mode === 'months' ? `T${row.label.slice(0, 2)}` : row.label}</span>
+                </div>
+              ))}
+            </div>
+            <p className="mt-3 text-xs text-[#5E625A]"><span className="mr-4 text-[#598326]">■ Tổng Thu (Hóa đơn bán hàng)</span><span className="text-[#3A5B61]">■ Tổng Chi (Phiếu nhập hàng)</span></p>
+          </section>
+        </div>
         <p className="text-xs text-[#697165]">Lợi nhuận ở đây là thu trừ tiền nhập hàng, chưa tính lương, mặt bằng và các chi phí khác.</p>
       </section>}
 
@@ -477,88 +675,165 @@ function ReportsContent() {
         </section>
       </section>}
 
-      {tab === 'products' && overview && activeProductsMatrix && <section role="tabpanel" id="panel-products" aria-labelledby="tab-products" className="space-y-5">
+      {tab === 'products' && overview && activeProductsMatrix && (() => {
+        const totalAllProductsRev = Number(overview.products.grandTotal || 0);
+        const activeProductsRev = Number(activeProductsMatrix.grandTotal || 0);
+        const sharePct = totalAllProductsRev > 0 ? (activeProductsRev / totalAllProductsRev) * 100 : 0;
+        return (
+        <section role="tabpanel" id="panel-products" aria-labelledby="tab-products" className="space-y-5">
         <div className="grid gap-3 sm:grid-cols-3">
-          <SummaryCard label={`Doanh thu ${top10Only ? 'Top 10 SP' : 'tất cả SP'} (${applied.year})`} value={money(activeProductsMatrix.grandTotal)} />
-          <SummaryCard label="Số sản phẩm hiển thị" value={`${activeProductsMatrix.rows.length} / ${overview.products.rows.length} SP`} />
-          <SummaryCard label="Doanh thu toàn bộ sản phẩm" value={money(overview.products.grandTotal)} />
+          <SummaryCard
+            label={`Doanh thu ${top10Only ? 'Top 10 SP' : 'tất cả SP'} (${applied.year})`}
+            value={money(activeProductsRev)}
+            sublabel={
+              totalAllProductsRev > 0
+                ? top10Only
+                  ? `Chiếm ${sharePct.toFixed(1).replace('.', ',')}% tổng doanh thu SP`
+                  : '100% doanh thu sản phẩm trong năm'
+                : undefined
+            }
+          />
+          <SummaryCard
+            label="Số sản phẩm hiển thị"
+            value={`${activeProductsMatrix.rows.length} / ${overview.products.rows.length} SP`}
+            sublabel={top10Only ? 'Đang xem Top 10 mặt hàng chủ lực' : 'Hiển thị toàn bộ sản phẩm có doanh thu'}
+          />
+          <SummaryCard
+            label="Doanh thu toàn bộ sản phẩm"
+            value={money(totalAllProductsRev)}
+            sublabel={`Tổng ${overview.products.rows.length} sản phẩm phát sinh bán năm ${applied.year}`}
+          />
         </div>
 
-        <MatrixTable
-          matrix={activeProductsMatrix}
-          firstLabel={top10Only ? 'Top 10 Sản phẩm (4 Quý)' : 'Sản phẩm'}
-          filter={productSearch}
-          onCellDoubleClick={(row, column) => {
-            const startMonth = column * 3 + 1;
-            const endMonth = startMonth + 2;
-            openDrill({
-              label: `${row.name} · Q${column + 1}/${applied.year}`,
-              from: `${applied.year}-${String(startMonth).padStart(2, '0')}-01`,
-              to: `${applied.year}-${String(endMonth).padStart(2, '0')}-${dayEnd(applied.year, endMonth)}`,
-              kind: 'SALE',
-              productId: row.id ?? undefined,
-            });
-          }}
-        />
-
-        {/* BIỂU ĐỒ TOP 10 SẢN PHẨM THEO 4 QUÝ CỦA NĂM HIỆN HÀNH */}
-        <section
-          data-testid="top10-products-quarterly-chart"
-          aria-label="Biểu đồ Top 10 sản phẩm theo 4 quý"
-          className="rounded-xl border border-[#DADDD3] bg-white p-5"
+        <div
+          data-testid="products-table-chart-layout"
+          className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,55fr)_minmax(0,45fr)] lg:items-stretch"
         >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h3 className="font-bold text-base">
-                Biểu đồ Top 10 sản phẩm bán chạy theo 4 Quý (Q1, Q2, Q3, Q4) — Năm {applied.year}
-              </h3>
-              <p className="text-xs text-[#5E625A] mt-0.5">
-                So sánh trực quan doanh thu từng quý (Q1–Q4) của 10 mặt hàng chủ lực trong năm hiện hành
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
-              {['Q1', 'Q2', 'Q3', 'Q4'].map((qLabel, qi) => (
-                <span key={qLabel} className="inline-flex items-center gap-1.5">
-                  <span className="inline-block h-3 w-3 rounded-xs" style={{ backgroundColor: QUARTER_COLORS[qi] }} />
-                  {qLabel}
-                </span>
-              ))}
-            </div>
-          </div>
+          <MatrixTable
+            matrix={activeProductsMatrix}
+            firstLabel={top10Only ? 'Top 10 Sản phẩm (4 Quý)' : 'Sản phẩm'}
+            filter={productSearch}
+            compact
+            showRank
+            plainCurrency
+            unitNote="Đơn vị: VNĐ"
+            onCellDoubleClick={(row, column) => {
+              const startMonth = column * 3 + 1;
+              const endMonth = startMonth + 2;
+              openDrill({
+                label: `${row.name} · Q${column + 1}/${applied.year}`,
+                from: `${applied.year}-${String(startMonth).padStart(2, '0')}-01`,
+                to: `${applied.year}-${String(endMonth).padStart(2, '0')}-${dayEnd(applied.year, endMonth)}`,
+                kind: 'SALE',
+                productId: row.id ?? undefined,
+              });
+            }}
+          />
 
-          {top10ProductsRows.length === 0 ? (
-            <p className="mt-4 text-sm text-[#697165]">Không có dữ liệu sản phẩm trong năm {applied.year}.</p>
-          ) : (
-            <>
-              {/* Biểu đồ cột nhóm 4 Quý cho Top 10 SP */}
-              <div className="mt-5 flex h-56 items-end gap-3 overflow-x-auto border-b border-[#DADDD3] pb-2 pt-4">
-                {top10ProductsRows.map((row, idx) => (
-                  <div key={row.id ?? row.name} className="flex h-full min-w-[92px] flex-1 flex-col justify-end">
-                    <div className="flex h-[165px] items-end justify-center gap-1">
-                      {[0, 1, 2, 3].map((qi) => {
-                        const val = Number(row.values[qi] ?? 0);
-                        const h = val > 0 ? Math.max(6, Math.round((val / maxQuarterProductVal) * 155)) : 2;
-                        return (
-                          <div
-                            key={qi}
-                            title={`#${idx + 1} ${row.name} — Q${qi + 1}/${applied.year}: ${money(val)}`}
-                            className="w-3.5 rounded-t transition-all hover:opacity-85"
-                            style={{ height: `${h}px`, backgroundColor: QUARTER_COLORS[qi] }}
-                          />
-                        );
-                      })}
-                    </div>
-                    <p className="mt-1.5 truncate text-center text-[11px] font-bold text-[#171B16]" title={row.name}>
-                      #{idx + 1} {row.name}
-                    </p>
-                    <p className="text-center font-mono text-[10px] text-[#526B00]">{money(row.total)}</p>
-                  </div>
+          {/* BIỂU ĐỒ THANH NGANG XẾP CHỒNG TOP 10 SẢN PHẨM THEO 4 QUÝ */}
+          <section
+            data-testid="top10-products-quarterly-chart"
+            aria-label="Biểu đồ Top 10 sản phẩm theo 4 quý"
+            className="flex h-full min-w-0 flex-col justify-between rounded-xl border border-[#DADDD3] bg-white p-5"
+          >
+            <div className="space-y-3">
+              <div>
+                <h3 className="font-bold text-base">
+                  Top 10 sản phẩm bán chạy theo 4 Quý — Năm {applied.year}
+                </h3>
+                <p className="mt-0.5 text-xs text-[#5E625A]">
+                  Biểu đồ thanh ngang xếp chồng tỷ trọng Q1–Q4 của 10 mặt hàng chủ lực
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-3.5 text-xs font-semibold">
+                {['Q1', 'Q2', 'Q3', 'Q4'].map((qLabel, qi) => (
+                  <span key={qLabel} className="inline-flex items-center gap-1.5">
+                    <span className="inline-block h-2.5 w-2.5 rounded-xs" style={{ backgroundColor: QUARTER_COLORS[qi] }} />
+                    {qLabel}
+                  </span>
                 ))}
               </div>
-            </>
-          )}
-        </section>
-      </section>}
+            </div>
+
+            {top10ProductsRows.length === 0 ? (
+              <p className="mt-4 text-sm text-[#697165]">Không có dữ liệu sản phẩm trong năm {applied.year}.</p>
+            ) : (
+              <div className="mt-4 flex flex-1 flex-col justify-between gap-3">
+                {top10ProductsRows.map((row, idx) => {
+                  const rowTotal = Number(row.total ?? 0);
+                  const barPct = rowTotal > 0 ? Math.max(4, (rowTotal / maxProductTotal) * 100) : 0;
+                  const rowShare = totalAllProductsRev > 0 ? (rowTotal / totalAllProductsRev) * 100 : 0;
+                  return (
+                    <div key={row.id ?? row.name} className="space-y-1.5">
+                      <div className="flex items-baseline justify-between gap-2 text-xs">
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <span
+                            className={`inline-flex h-4.5 min-w-[22px] shrink-0 items-center justify-center rounded-full px-1 text-[10px] font-bold tabular-nums ${
+                              idx < 3 ? 'bg-[#171B16] text-[#D7FF3F]' : 'bg-[#EEF1E8] text-[#495244]'
+                            }`}
+                          >
+                            #{idx + 1}
+                          </span>
+                          <span className="truncate font-semibold text-[#171B16]" title={row.name}>
+                            {row.name}
+                          </span>
+                        </div>
+                        <div className="flex shrink-0 items-baseline gap-1.5 tabular-nums">
+                          <span className="font-mono font-bold text-[#171B16]" title={money(rowTotal)}>
+                            {moneyCompact(rowTotal)}
+                          </span>
+                          <span className="text-[10px] text-[#697165]">
+                            ({rowShare.toFixed(1).replace('.', ',')}%)
+                          </span>
+                        </div>
+                      </div>
+                      <div className="h-3.5 w-full overflow-hidden rounded-full bg-[#EEF1E8]">
+                        <div
+                          className="flex h-full overflow-hidden rounded-full transition-all duration-300"
+                          style={{ width: `${barPct}%` }}
+                        >
+                          {[0, 1, 2, 3].map((qi) => {
+                            const val = Number(row.values[qi] ?? 0);
+                            if (val <= 0 || rowTotal <= 0) return null;
+                            const segPct = (val / rowTotal) * 100;
+                            const startMonth = qi * 3 + 1;
+                            const endMonth = startMonth + 2;
+                            return (
+                              <button
+                                key={qi}
+                                type="button"
+                                onClick={() =>
+                                  openDrill({
+                                    label: `${row.name} · Q${qi + 1}/${applied.year}`,
+                                    from: `${applied.year}-${String(startMonth).padStart(2, '0')}-01`,
+                                    to: `${applied.year}-${String(endMonth).padStart(2, '0')}-${dayEnd(applied.year, endMonth)}`,
+                                    kind: 'SALE',
+                                    productId: row.id ?? undefined,
+                                  })
+                                }
+                                title={`#${idx + 1} ${row.name} — Q${qi + 1}/${applied.year}: ${money(val)} (${segPct.toFixed(1).replace('.', ',')}%)`}
+                                aria-label={`${row.name} Q${qi + 1} ${money(val)}`}
+                                className="h-full cursor-pointer border-r border-white/40 last:border-r-0 transition-opacity hover:opacity-80"
+                                style={{ width: `${segPct}%`, backgroundColor: QUARTER_COLORS[qi] }}
+                              />
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            <p className="mt-4 border-t border-[#EEF1E8] pt-2.5 text-[11px] text-[#697165]">
+              Rê chuột vào từng đoạn màu để xem doanh thu chi tiết Q1–Q4; bấm vào đoạn màu để mở danh sách hóa đơn.
+            </p>
+          </section>
+        </div>
+      </section>
+        );
+      })()}
 
       {tab === 'extended' && <section role="tabpanel" id="panel-extended" aria-labelledby="tab-extended" className="space-y-6">
         <div>

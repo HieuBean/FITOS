@@ -212,13 +212,17 @@ export default function CustomerStorefrontPage() {
   }, []);
 
   // Nạp catalog công khai
-  const fetchCatalog = useCallback(async () => {
-    setLoading(true);
-    setLoadError(null);
+  const lastCatalogFetchRef = useRef<number>(0);
+  const fetchCatalog = useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+      setLoadError(null);
+    }
     try {
       const res = await api.get<StorefrontCatalog>('/public/storefront/catalog');
       const data = res.data;
       setCatalog(data);
+      lastCatalogFetchRef.current = Date.now();
       if (data.loggedInCustomer?.found) {
         setVipInfo(data.loggedInCustomer);
         setCustomerName((prev) => prev || data.loggedInCustomer?.fullName || '');
@@ -227,9 +231,11 @@ export default function CustomerStorefrontPage() {
         setCustomerEmail((prev) => prev || data.loggedInCustomer?.email || '');
       }
     } catch (err: any) {
-      setLoadError(err?.response?.data?.message || 'Không thể tải danh mục cửa hàng. Vui lòng thử lại.');
+      if (!silent) {
+        setLoadError(err?.response?.data?.message || 'Không thể tải danh mục cửa hàng. Vui lòng thử lại.');
+      }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
@@ -265,6 +271,18 @@ export default function CustomerStorefrontPage() {
       setCartHydrated(true);
     }
     fetchCatalog();
+    const handleFocusRefresh = () => {
+      if (document.visibilityState === 'hidden') return;
+      if (Date.now() - lastCatalogFetchRef.current > 2500) {
+        void fetchCatalog(true);
+      }
+    };
+    window.addEventListener('focus', handleFocusRefresh);
+    document.addEventListener('visibilitychange', handleFocusRefresh);
+    return () => {
+      window.removeEventListener('focus', handleFocusRefresh);
+      document.removeEventListener('visibilitychange', handleFocusRefresh);
+    };
   }, [fetchCatalog]);
 
   const switchHubTab = useCallback((nextTab: CustomerHubTab) => {
@@ -443,8 +461,11 @@ export default function CustomerStorefrontPage() {
         if (!cancelled) {
           setPricingPreview(res.data);
         }
-      } catch {
-        // giữ nguyên tính toán tạm phía client nếu mạng chậm
+      } catch (err: any) {
+        if (!cancelled && appliedVoucherCode) {
+          showToast(err?.response?.data?.message || `Không áp dụng được mã ${appliedVoucherCode}.`);
+          setAppliedVoucherCode('');
+        }
       } finally {
         if (!cancelled) setPreviewLoading(false);
       }
@@ -559,13 +580,229 @@ export default function CustomerStorefrontPage() {
   // LỌC & SẮP XẾP SẢN PHẨM KIỂU SHOPEE
   // ==========================================
 
+  const cartItemCount = useMemo(() => cart.reduce((sum, item) => sum + item.quantity, 0), [cart]);
+  const rawSubtotal = useMemo(
+    () => cart.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0),
+    [cart]
+  );
+
+  const effectiveVip: VipStatusDto | null = pricingPreview?.customerVip || vipInfo?.vip || null;
+  const displayOriginalAmount = pricingPreview ? Number(pricingPreview.originalAmount) : rawSubtotal;
+  const displayTotalDiscount = pricingPreview ? Number(pricingPreview.totalDiscount) : 0;
+  const displayFinalAmount = pricingPreview ? Number(pricingPreview.finalAmount) : rawSubtotal;
+
+  const isPromoCurrentlyActive = useCallback(
+    (p: PromotionDto) => {
+      if (!p.isActive) return false;
+      if (p.usageLimit != null && Number(p.usedCount || 0) >= Number(p.usageLimit)) return false;
+      const now = new Date();
+      const cfg = (p.config || {}) as Record<string, unknown>;
+      if (typeof cfg.startAt === 'string' && cfg.startAt) {
+        const s = new Date(cfg.startAt);
+        if (!Number.isNaN(s.getTime()) && now < s) return false;
+      } else if (p.validFrom) {
+        const s = new Date(`${p.validFrom}T00:00:00`);
+        if (!Number.isNaN(s.getTime()) && now < s) return false;
+      }
+      if (typeof cfg.endAt === 'string' && cfg.endAt) {
+        const e = new Date(cfg.endAt);
+        if (!Number.isNaN(e.getTime()) && now > e) return false;
+      } else if (p.validUntil) {
+        const e = new Date(`${p.validUntil}T23:59:59`);
+        if (!Number.isNaN(e.getTime()) && now > e) return false;
+      }
+      if (p.vipOnly && !effectiveVip?.isVip) return false;
+      if (cfg.targetAudience === 'NEW' && Number(effectiveVip?.paidOrders || 0) > 0) return false;
+      return true;
+    },
+    [effectiveVip]
+  );
+
+  const activeProductPromos = useMemo(() => {
+    return (catalog?.promotions || []).filter(
+      (p) => p.campaignKind === 'PRODUCT' && isPromoCurrentlyActive(p)
+    );
+  }, [catalog, isPromoCurrentlyActive]);
+
+  const activeOrderPromos = useMemo(() => {
+    return (catalog?.promotions || []).filter(
+      (p) =>
+        (p.campaignKind === 'ORDER_TOTAL' || p.promoType === 'STEP_AMOUNT' || p.promoType === 'TIERED') &&
+        p.autoApply &&
+        isPromoCurrentlyActive(p)
+    );
+  }, [catalog, isPromoCurrentlyActive]);
+
   const activeStepPromo = useMemo(() => {
-    return catalog?.promotions?.find((p) => p.promoType === 'STEP_AMOUNT' && p.autoApply && p.isActive) || null;
-  }, [catalog]);
+    return (
+      catalog?.promotions?.find((p) => p.promoType === 'STEP_AMOUNT' && p.autoApply && p.isActive) ||
+      activeOrderPromos[0] ||
+      null
+    );
+  }, [catalog, activeOrderPromos]);
 
   const collectibleVouchers = useMemo(() => {
-    return (catalog?.promotions || []).filter((p) => p.isActive && !p.autoApply);
+    return (catalog?.promotions || []).filter(
+      (p) =>
+        p.isActive &&
+        !p.autoApply &&
+        p.campaignKind !== 'PRODUCT' &&
+        p.campaignKind !== 'ORDER_TOTAL'
+    );
   }, [catalog]);
+
+  // Ước tính giá trước giảm & sau giảm ngay trên từng thẻ sản phẩm (hỗ trợ cả 3 loại KM + VIP + Voucher đang chọn)
+  const getCardPriceDisplay = useCallback(
+    (price: number, opts?: { productId?: number; categoryId?: number | null; quantity?: number }) => {
+      const qty = Math.max(1, opts?.quantity ?? 1);
+      const unitPrice = price / qty;
+      let remaining = price;
+
+      // 1) Khuyến mãi Theo sản phẩm (PRODUCT)
+      let productPromoOff = 0;
+      let matchedProductPromo: PromotionDto | null = null;
+      for (const p of activeProductPromos) {
+        const cfg = (p.config || {}) as Record<string, unknown>;
+        const scope = typeof cfg.productScope === 'string' ? cfg.productScope : 'ALL';
+        const catIds = Array.isArray(cfg.categoryIds) ? cfg.categoryIds.map(Number) : [];
+        const prodIds = Array.isArray(cfg.productIds) ? cfg.productIds.map(Number) : [];
+
+        const matches =
+          scope === 'ALL' ||
+          (scope === 'CATEGORIES' && opts?.categoryId != null && catIds.includes(Number(opts.categoryId))) ||
+          (scope === 'PRODUCTS' && opts?.productId != null && prodIds.includes(Number(opts.productId)));
+
+        if (!matches) continue;
+
+        let off = 0;
+        const val = Number(p.discountValue || 0);
+        if (p.promoType === 'PERCENT') {
+          off = Math.round((price * val) / 100);
+        } else if (p.promoType === 'FIXED') {
+          off = Math.min(unitPrice, val) * qty;
+        } else if (p.promoType === 'FLAT_PRICE') {
+          off = Math.max(0, unitPrice - val) * qty;
+        }
+        if (p.maxDiscountAmount != null && Number(p.maxDiscountAmount) > 0) {
+          off = Math.min(off, Number(p.maxDiscountAmount));
+        }
+        off = Math.min(remaining, Math.max(0, Math.round(off)));
+        if (off > productPromoOff) {
+          productPromoOff = off;
+          matchedProductPromo = p;
+        }
+      }
+      remaining = Math.max(0, remaining - productPromoOff);
+
+      // 2) Khuyến mãi Theo tổng đơn tự động (TIERED hoặc STEP_AMOUNT)
+      let autoStepOff = 0;
+      let matchedOrderPromo: PromotionDto | null = null;
+      for (const p of activeOrderPromos) {
+        const cfg = (p.config || {}) as Record<string, unknown>;
+        const stacking = (cfg.stacking || {}) as Record<string, unknown>;
+        if (productPromoOff > 0 && stacking.withProductPromo === false) continue;
+
+        let off = 0;
+        if (p.promoType === 'TIERED' && Array.isArray(cfg.orderTiers)) {
+          let bestMin = -1;
+          for (const t of cfg.orderTiers as { minAmount?: number; discountAmount?: number }[]) {
+            const minA = Number(t.minAmount || 0);
+            const discA = Number(t.discountAmount || 0);
+            if (minA > 0 && discA > 0 && remaining >= minA && minA > bestMin) {
+              bestMin = minA;
+              off = discA;
+            }
+          }
+        } else if (p.promoType === 'STEP_AMOUNT') {
+          const sUnit = Number(p.stepAmount || 1_000_000);
+          const sReward = Number(p.discountValue || 100_000);
+          const sCap = p.maxDiscountAmount != null ? Number(p.maxDiscountAmount) : 500_000;
+          if (sUnit > 0 && remaining >= sUnit) {
+            off = Math.min(sCap, Math.floor(remaining / sUnit) * sReward);
+          }
+        }
+        off = Math.min(remaining, Math.max(0, Math.round(off)));
+        if (off > autoStepOff) {
+          autoStepOff = off;
+          matchedOrderPromo = p;
+        }
+      }
+      remaining = Math.max(0, remaining - autoStepOff);
+
+      // 3) Mã Voucher người dùng đang chọn / áp dụng (nếu đủ điều kiện đơn tối thiểu)
+      let voucherOff = 0;
+      let matchedVoucher: PromotionDto | null = null;
+      if (appliedVoucherCode.trim()) {
+        const v = (catalog?.promotions || []).find(
+          (item) => item.code.toUpperCase() === appliedVoucherCode.trim().toUpperCase() && isPromoCurrentlyActive(item)
+        );
+        if (v && price >= Number(v.minOrderAmount || 0)) {
+          const cfg = (v.config || {}) as Record<string, unknown>;
+          const stacking = (cfg.stacking || {}) as Record<string, unknown>;
+          const blockedByProduct = productPromoOff > 0 && stacking.withProductPromo === false;
+          const blockedByOrder = autoStepOff > 0 && stacking.withOrderPromo === false;
+          if (!blockedByProduct && !blockedByOrder) {
+            let off =
+              v.promoType === 'PERCENT'
+                ? Math.round((remaining * Number(v.discountValue || 0)) / 100)
+                : Math.round(Number(v.discountValue || 0));
+            if (v.maxDiscountAmount != null && Number(v.maxDiscountAmount) > 0) {
+              off = Math.min(off, Number(v.maxDiscountAmount));
+            }
+            voucherOff = Math.min(remaining, Math.max(0, off));
+            if (voucherOff > 0) {
+              matchedVoucher = v;
+              remaining = Math.max(0, remaining - voucherOff);
+            }
+          }
+        }
+      }
+
+      // 4) Đặc quyền VIP tự động
+      const usedDedicatedVip = Boolean(matchedVoucher?.vipOnly);
+      const vipPct = effectiveVip?.isVip && !usedDedicatedVip ? Number(effectiveVip.vipDiscountPercent || 0) : 0;
+      const vipOff = vipPct > 0 ? Math.min(300_000, Math.round((remaining * vipPct) / 100)) : 0;
+      remaining = Math.max(0, remaining - vipOff);
+
+      const totalInstantOff = price - remaining;
+
+      let badgeText = '';
+      if (matchedProductPromo) {
+        if (matchedProductPromo.promoType === 'FLAT_PRICE') {
+          badgeText = `Đồng giá ${Math.round(Number(matchedProductPromo.discountValue) / 1000)}K`;
+        } else if (matchedProductPromo.promoType === 'PERCENT') {
+          badgeText = `Giảm ${matchedProductPromo.discountValue}%`;
+        } else {
+          badgeText = `Giảm ${Math.round(Number(matchedProductPromo.discountValue) / 1000)}K`;
+        }
+      } else if (voucherOff > 0 && matchedVoucher) {
+        badgeText = `Mã ${matchedVoucher.code} -${Math.round(voucherOff / 1000)}K`;
+      } else if (autoStepOff > 0) {
+        badgeText = `Giảm ngay ${Math.round(autoStepOff / 1000)}K`;
+      } else if (vipOff > 0) {
+        badgeText = `VIP -${vipPct}%`;
+      }
+
+      const promoTagText =
+        matchedProductPromo?.name ||
+        (matchedVoucher ? `Mã ${matchedVoucher.code}` : null) ||
+        matchedOrderPromo?.name ||
+        null;
+
+      return {
+        originalPrice: price,
+        estimatedAfterPrice: remaining,
+        instantDiscount: totalInstantOff,
+        productPromoOff,
+        autoStepOff,
+        voucherOff,
+        vipOff,
+        badgeText,
+        promoTagText,
+      };
+    },
+    [activeProductPromos, activeOrderPromos, appliedVoucherCode, catalog, effectiveVip, isPromoCurrentlyActive]
+  );
 
   const filteredProducts = useMemo(() => {
     const list = catalog?.products || [];
@@ -591,57 +828,28 @@ export default function CustomerStorefrontPage() {
     } else if (sortMode === 'PRICE_DESC') {
       sorted.sort((a, b) => Number(b.sellPrice) - Number(a.sellPrice));
     } else if (sortMode === 'PROMO') {
-      sorted.sort((a, b) => Number(b.sellPrice) - Number(a.sellPrice));
+      sorted.sort((a, b) => {
+        const da = getCardPriceDisplay(Number(a.sellPrice), { productId: a.id, categoryId: a.categoryId }).instantDiscount;
+        const db = getCardPriceDisplay(Number(b.sellPrice), { productId: b.id, categoryId: b.categoryId }).instantDiscount;
+        return db - da || Number(b.sellPrice) - Number(a.sellPrice);
+      });
     } else {
-      // POPULAR: ưu tiên còn hàng -> giá trị cao / bán chạy
+      // POPULAR: ưu tiên còn hàng -> có khuyến mãi -> giá trị cao
       sorted.sort((a, b) => {
         if (a.outOfStock !== b.outOfStock) return a.outOfStock ? 1 : -1;
         return a.id - b.id;
       });
     }
     return sorted;
-  }, [catalog, searchQuery, selectedCategoryId, inStockOnly, priceBand, sortMode]);
+  }, [catalog, searchQuery, selectedCategoryId, inStockOnly, priceBand, sortMode, getCardPriceDisplay]);
 
-  // Tính tổng giỏ hàng & mốc mua nhiều giảm sâu
-  const cartItemCount = useMemo(() => cart.reduce((sum, item) => sum + item.quantity, 0), [cart]);
-  const rawSubtotal = useMemo(
-    () => cart.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0),
-    [cart]
-  );
-
-  const effectiveVip: VipStatusDto | null = pricingPreview?.customerVip || vipInfo?.vip || null;
-  const displayOriginalAmount = pricingPreview ? Number(pricingPreview.originalAmount) : rawSubtotal;
-  const displayTotalDiscount = pricingPreview ? Number(pricingPreview.totalDiscount) : 0;
-  const displayFinalAmount = pricingPreview ? Number(pricingPreview.finalAmount) : rawSubtotal;
-
+  // Mốc mua nhiều giảm sâu
   const stepUnit = Number(activeStepPromo?.stepAmount || 1_000_000);
   const stepReward = Number(activeStepPromo?.discountValue || 100_000);
   const stepCap = Number(activeStepPromo?.maxDiscountAmount || 500_000);
   const currentStepsAchieved = Math.floor(rawSubtotal / stepUnit);
   const amountToNextStep = stepUnit - (rawSubtotal % stepUnit);
   const canUnlockMoreStep = currentStepsAchieved * stepReward < stepCap;
-
-  // Ước tính giá trước giảm & sau giảm ngay trên từng thẻ sản phẩm
-  const getCardPriceDisplay = useCallback(
-    (price: number) => {
-      let autoStepOff = 0;
-      if (activeStepPromo && price >= stepUnit) {
-        autoStepOff = Math.min(stepCap, Math.floor(price / stepUnit) * stepReward);
-      }
-      const vipPct = effectiveVip?.isVip ? Number(effectiveVip.vipDiscountPercent || 0) : 0;
-      const afterStep = Math.max(0, price - autoStepOff);
-      const vipOff = vipPct > 0 ? Math.round((afterStep * vipPct) / 100) : 0;
-      const totalInstantOff = autoStepOff + vipOff;
-      return {
-        originalPrice: price,
-        estimatedAfterPrice: Math.max(0, price - totalInstantOff),
-        instantDiscount: totalInstantOff,
-        autoStepOff,
-        vipOff,
-      };
-    },
-    [activeStepPromo, stepUnit, stepCap, stepReward, effectiveVip]
-  );
 
   // ==========================================
   // ĐẶT MUA HÀNG (CHECKOUT THẬT LƯU DB)
@@ -827,7 +1035,14 @@ export default function CustomerStorefrontPage() {
         <div className="max-w-[1280px] mx-auto px-4 md:px-10 py-3">
           <div className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-3 md:gap-6">
             {/* Logo nguyên bản FITOS */}
-            <Link href="/" className="flex items-center gap-2.5 flex-shrink-0">
+            <Link
+              href="/"
+              onClick={(e) => {
+                e.preventDefault();
+                switchHubTab('shop');
+              }}
+              className="flex items-center gap-2.5 flex-shrink-0"
+            >
               <div className="w-9 h-9 bg-[#D7FF3F] rounded-lg flex items-center justify-center shadow-sm">
                 <span className="font-black text-sm text-[#111310]">F</span>
               </div>
@@ -1337,6 +1552,30 @@ export default function CustomerStorefrontPage() {
                   </div>
                 </div>
 
+                {/* Chương trình Tự động Theo sản phẩm & Theo tổng đơn đang kích hoạt */}
+                {(activeProductPromos.length > 0 || activeOrderPromos.some((p) => p.promoType === 'TIERED')) && (
+                  <div className="mb-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {[
+                      ...activeProductPromos,
+                      ...activeOrderPromos.filter((p) => p.promoType === 'TIERED'),
+                    ].map((ap) => (
+                      <div
+                        key={ap.id}
+                        className="rounded-xl border border-[#D7FF3F]/40 bg-[#21261E] p-4 flex flex-col justify-between gap-2"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="rounded-full bg-[#D7FF3F] px-2.5 py-0.5 text-[10px] font-extrabold text-[#111310]">
+                            {ap.campaignKind === 'PRODUCT' ? '🏷️ GIẢM TRỰC TIẾP SẢN PHẨM' : '🛒 GIẢM BẬC THANG TỔNG ĐƠN'}
+                          </span>
+                          <span className="text-[11px] font-semibold text-[#D7FF3F]">Tự động áp dụng</span>
+                        </div>
+                        <h3 className="text-sm font-bold text-white">{ap.name}</h3>
+                        <p className="text-xs text-[#A8ADA2]">{ap.ruleSummary}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
                 {/* Danh sách Thẻ Voucher kiểu Shopee */}
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   {collectibleVouchers.map((v) => {
@@ -1549,7 +1788,7 @@ export default function CustomerStorefrontPage() {
                     <p className="text-base font-bold text-[#111310] mb-2">{loadError}</p>
                     <button
                       type="button"
-                      onClick={fetchCatalog}
+                      onClick={() => fetchCatalog()}
                       className="bg-[#D7FF3F] text-[#111310] font-bold px-5 py-2.5 rounded-lg text-sm hover:bg-[#C4E82E]"
                     >
                       Tải lại cửa hàng
@@ -1579,7 +1818,11 @@ export default function CustomerStorefrontPage() {
                     {filteredProducts.map((p) => {
                       const imgSrc = resolveImageUrl(p.imageUrl);
                       const inCartQty = cartQtyByProduct.get(p.id) || 0;
-                      const priceView = getCardPriceDisplay(Number(p.sellPrice));
+                      const priceView = getCardPriceDisplay(Number(p.sellPrice), {
+                        productId: p.id,
+                        categoryId: p.categoryId,
+                        quantity: 1,
+                      });
 
                       return (
                         <article
@@ -1617,9 +1860,7 @@ export default function CustomerStorefrontPage() {
 
                               {/* Nhãn giảm giá góc phải */}
                               <span className="absolute top-2.5 right-2.5 bg-[#D7FF3F] text-[#111310] text-[10px] font-extrabold px-2 py-0.5 rounded shadow-sm">
-                                {priceView.autoStepOff > 0
-                                  ? `Giảm ngay ${Math.round(priceView.autoStepOff / 1000)}K`
-                                  : 'Voucher -10%~20%'}
+                                {priceView.badgeText || 'Voucher -10%~20%'}
                               </span>
 
                               {p.outOfStock && (
@@ -1654,9 +1895,15 @@ export default function CustomerStorefrontPage() {
 
                               {/* Tag khuyến mãi kiểu Shopee */}
                               <div className="flex flex-wrap gap-1.5 mt-2 mb-3">
-                                <span className="text-[10px] font-semibold text-[#526B00] border border-[#526B00]/35 bg-[#F5F5F0] px-1.5 py-0.5 rounded">
-                                  Mua 1M giảm 100K
-                                </span>
+                                {priceView.promoTagText ? (
+                                  <span className="text-[10px] font-bold text-[#14532D] border border-[#14532D]/30 bg-[#ECFDF5] px-1.5 py-0.5 rounded truncate max-w-[160px]">
+                                    🏷️ {priceView.promoTagText}
+                                  </span>
+                                ) : (
+                                  <span className="text-[10px] font-semibold text-[#526B00] border border-[#526B00]/35 bg-[#F5F5F0] px-1.5 py-0.5 rounded">
+                                    Mua 1M giảm 100K
+                                  </span>
+                                )}
                                 {effectiveVip?.isVip ? (
                                   <span className="text-[10px] font-bold text-[#111310] bg-[#D7FF3F] px-1.5 py-0.5 rounded">
                                     👑 VIP -{effectiveVip.vipDiscountPercent}%
@@ -2159,7 +2406,11 @@ export default function CustomerStorefrontPage() {
                   </p>
 
                   {(() => {
-                    const pv = getCardPriceDisplay(Number(quickViewProduct.sellPrice) * quickViewQty);
+                    const pv = getCardPriceDisplay(Number(quickViewProduct.sellPrice) * quickViewQty, {
+                      productId: quickViewProduct.id,
+                      categoryId: quickViewProduct.categoryId,
+                      quantity: quickViewQty,
+                    });
                     return (
                       <div className="bg-[#F5F5F0] border border-[#DADCD3] rounded-xl p-3.5 mb-4">
                         {pv.instantDiscount > 0 && (

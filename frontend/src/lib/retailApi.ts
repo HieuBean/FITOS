@@ -99,7 +99,9 @@ export interface SupplierDto {
   createdAt?: string | null;
 }
 
-export type PromoType = 'PERCENT' | 'FIXED' | 'STEP_AMOUNT';
+export type PromoType = 'PERCENT' | 'FIXED' | 'STEP_AMOUNT' | 'FLAT_PRICE' | 'TIERED';
+
+export type PromoCampaignKind = 'PRODUCT' | 'ORDER_TOTAL' | 'VOUCHER';
 
 export interface PromotionDto {
   id: number;
@@ -107,6 +109,8 @@ export interface PromotionDto {
   name: string;
   description?: string | null;
   promoType: PromoType;
+  campaignKind?: PromoCampaignKind;
+  config?: Record<string, unknown> | null;
   discountValue: number;
   stepAmount?: number | null;
   minOrderAmount: number;
@@ -151,6 +155,7 @@ export interface AvailableVoucherDto {
   eligible: boolean;
   ineligibleReason?: string | null;
   estimatedDiscount: number;
+  campaignKind?: PromoCampaignKind;
 }
 
 export interface PricingPreviewDto {
@@ -485,6 +490,10 @@ export async function updatePromotion(id: number, payload: Record<string, unknow
 export async function togglePromotion(id: number): Promise<PromotionDto> {
   const res = await api.patch(`/promotions/${id}/toggle`);
   return res.data;
+}
+
+export async function deletePromotion(id: number): Promise<void> {
+  await api.delete(`/promotions/${id}`);
 }
 
 export async function previewPricing(payload: {

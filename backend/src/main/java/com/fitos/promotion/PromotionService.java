@@ -1,5 +1,7 @@
 package com.fitos.promotion;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fitos.exception.BadRequestException;
 import com.fitos.exception.ResourceNotFoundException;
 import com.fitos.promotion.PromotionDtos.*;
@@ -18,6 +20,7 @@ import java.sql.Timestamp;
 import java.text.NumberFormat;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.*;
 
@@ -32,6 +35,7 @@ public class PromotionService {
     private static final BigDecimal MAX_AUTO_VIP_DISCOUNT = new BigDecimal("300000.00");
 
     private final JdbcTemplate jdbc;
+    private final ObjectMapper objectMapper;
 
     // =============================================================== VIP Policy
 
@@ -202,12 +206,15 @@ public class PromotionService {
             throw new BadRequestException("Mã khuyến mãi đã tồn tại: " + code);
         }
 
+        String campaignKind = resolveCampaignKind(req);
+        String configJson = serializeConfig(req.config());
+
         Long id = jdbc.queryForObject("""
                 INSERT INTO promotions
-                (studio_id, code, name, description, promo_type, discount_value, step_amount,
+                (studio_id, code, name, description, promo_type, campaign_kind, discount_value, step_amount,
                  min_order_amount, min_quantity, max_discount_amount, vip_only, auto_apply,
-                 usage_limit, valid_from, valid_until, is_active)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 usage_limit, valid_from, valid_until, is_active, config_json)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb)
                 RETURNING id
                 """, Long.class,
                 studioId,
@@ -215,6 +222,7 @@ public class PromotionService {
                 req.name().trim(),
                 trimOrNull(req.description()),
                 req.promoType(),
+                campaignKind,
                 money(req.discountValue()),
                 "STEP_AMOUNT".equals(req.promoType()) ? money(req.stepAmount()) : null,
                 money(req.minOrderAmount()),
@@ -225,7 +233,8 @@ public class PromotionService {
                 req.usageLimit(),
                 req.validFrom() == null ? null : Date.valueOf(req.validFrom()),
                 req.validUntil() == null ? null : Date.valueOf(req.validUntil()),
-                req.isActive() == null || req.isActive()
+                req.isActive() == null || req.isActive(),
+                configJson
         );
         return get(id);
     }
@@ -243,18 +252,22 @@ public class PromotionService {
             throw new BadRequestException("Mã khuyến mãi đã tồn tại: " + code);
         }
 
+        String campaignKind = resolveCampaignKind(req);
+        String configJson = serializeConfig(req.config());
+
         jdbc.update("""
                 UPDATE promotions
-                SET code = ?, name = ?, description = ?, promo_type = ?, discount_value = ?,
+                SET code = ?, name = ?, description = ?, promo_type = ?, campaign_kind = ?, discount_value = ?,
                     step_amount = ?, min_order_amount = ?, min_quantity = ?, max_discount_amount = ?,
                     vip_only = ?, auto_apply = ?, usage_limit = ?, valid_from = ?, valid_until = ?,
-                    is_active = ?, updated_at = now()
+                    is_active = ?, config_json = ?::jsonb, updated_at = now()
                 WHERE id = ? AND studio_id = ?
                 """,
                 code,
                 req.name().trim(),
                 trimOrNull(req.description()),
                 req.promoType(),
+                campaignKind,
                 money(req.discountValue()),
                 "STEP_AMOUNT".equals(req.promoType()) ? money(req.stepAmount()) : null,
                 money(req.minOrderAmount()),
@@ -266,6 +279,7 @@ public class PromotionService {
                 req.validFrom() == null ? null : Date.valueOf(req.validFrom()),
                 req.validUntil() == null ? null : Date.valueOf(req.validUntil()),
                 req.isActive() == null ? existing.isActive() : req.isActive(),
+                configJson,
                 id,
                 studioId
         );
@@ -281,31 +295,46 @@ public class PromotionService {
         return get(id);
     }
 
+    @Transactional
+    public void delete(Long id) {
+        Long studioId = StudioContext.currentStudioId();
+        int deleted = jdbc.update("DELETE FROM promotions WHERE id = ? AND studio_id = ?", id, studioId);
+        if (deleted == 0) {
+            throw new ResourceNotFoundException("Không tìm thấy chương trình khuyến mãi: " + id);
+        }
+    }
+
     // =============================================================== Pricing Engine
 
     @Transactional(readOnly = true)
     public PricingPreviewResponse preview(Long studioId, PreviewPricingRequest req) {
         return evaluateInternal(studioId, req.customerId(), money(req.subtotal()),
                 req.totalQuantity() == null ? 1 : req.totalQuantity(),
-                req.discountCode(), req.manualDiscountAmount(), false);
+                req.items(), req.discountCode(), req.manualDiscountAmount(), false);
     }
 
-    /**
-     * Gọi trong transaction tạo đơn: tính chính xác chiết khấu (Mua nhiều tự động + KH VIP + Voucher + Giảm tay)
-     * và tăng used_count nếu có sử dụng khuyến mãi.
-     */
     @Transactional
     public PricingPreviewResponse applyAndConsume(Long studioId, Long customerId, BigDecimal subtotal,
                                                   int totalQuantity, String discountCode,
                                                   BigDecimal manualDiscountAmount) {
         return evaluateInternal(studioId, customerId, money(subtotal), Math.max(1, totalQuantity),
-                discountCode, manualDiscountAmount, true);
+                null, discountCode, manualDiscountAmount, true);
+    }
+
+    @Transactional
+    public PricingPreviewResponse applyAndConsume(Long studioId, Long customerId, BigDecimal subtotal,
+                                                  int totalQuantity, List<CartItemInput> items,
+                                                  String discountCode, BigDecimal manualDiscountAmount) {
+        return evaluateInternal(studioId, customerId, money(subtotal), Math.max(1, totalQuantity),
+                items, discountCode, manualDiscountAmount, true);
     }
 
     private PricingPreviewResponse evaluateInternal(Long studioId, Long customerId, BigDecimal subtotal,
-                                                    int totalQuantity, String rawCode,
-                                                    BigDecimal manualDiscountAmount, boolean consume) {
-        LocalDate today = LocalDate.now(ZONE);
+                                                    int totalQuantity, List<CartItemInput> items,
+                                                    String rawCode, BigDecimal manualDiscountAmount,
+                                                    boolean consume) {
+        LocalDateTime nowDt = LocalDateTime.now(ZONE);
+        LocalDate today = nowDt.toLocalDate();
         VipStatus vip = getCustomerVipStatus(studioId, customerId);
 
         List<PromotionResponse> activePromos = jdbc.query(
@@ -316,38 +345,77 @@ public class PromotionService {
                 ? null : rawCode.trim().toUpperCase(Locale.ROOT);
 
         List<AvailableVoucher> voucherList = new ArrayList<>();
-        PromotionResponse bestAuto = null;
-        BigDecimal bestAutoAmount = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        PromotionResponse bestProductAuto = null;
+        BigDecimal bestProductAutoAmount = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        PromotionResponse bestOrderAuto = null;
+        BigDecimal bestOrderAutoAmount = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
 
         for (PromotionResponse p : activePromos) {
-            String reason = ineligibilityReason(p, subtotal, totalQuantity, vip.isVip(), today);
-            BigDecimal est = reason == null ? computePromoAmount(p, subtotal) : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+            String reason = ineligibilityReason(p, subtotal, totalQuantity, vip, today, nowDt);
+            BigDecimal est;
+            if (reason != null) {
+                est = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+            } else if ("PRODUCT".equals(p.campaignKind())) {
+                est = computeProductPromoAmount(p, items);
+            } else {
+                est = computePromoAmount(p, subtotal);
+            }
+
             voucherList.add(new AvailableVoucher(
                     p.id(), p.code(), p.name(), p.description(), p.promoType(),
                     p.discountValue(), p.stepAmount(), p.minOrderAmount(), p.minQuantity(),
                     p.maxDiscountAmount(), p.vipOnly(), p.autoApply(), p.ruleSummary(),
-                    reason == null && est.signum() > 0, reason, est
+                    reason == null && est.signum() > 0, reason, est, p.campaignKind()
             ));
 
-            if (p.autoApply() && reason == null && est.compareTo(bestAutoAmount) > 0
+            if (p.autoApply() && reason == null && est.signum() > 0
                     && (requestedCode == null || !requestedCode.equalsIgnoreCase(p.code()))) {
-                bestAuto = p;
-                bestAutoAmount = est;
+                if ("PRODUCT".equals(p.campaignKind())) {
+                    if (est.compareTo(bestProductAutoAmount) > 0) {
+                        bestProductAuto = p;
+                        bestProductAutoAmount = est;
+                    }
+                } else {
+                    if (est.compareTo(bestOrderAutoAmount) > 0) {
+                        bestOrderAuto = p;
+                        bestOrderAutoAmount = est;
+                    }
+                }
             }
         }
 
         List<DiscountLine> breakdown = new ArrayList<>();
+        List<Long> appliedPromoIds = new ArrayList<>();
         BigDecimal remaining = subtotal;
 
-        // 1) Khuyến mãi mua nhiều tự động (VD: cứ 1M giảm 100K)
-        BigDecimal autoDiscount = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
-        if (bestAuto != null && bestAutoAmount.signum() > 0 && remaining.signum() > 0) {
-            autoDiscount = bestAutoAmount.min(remaining);
-            remaining = remaining.subtract(autoDiscount);
-            breakdown.add(new DiscountLine(bestAuto.code(), "KM tự động: " + bestAuto.name(), autoDiscount));
+        // 1) Khuyến mãi Theo sản phẩm tự động
+        BigDecimal productDiscount = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        if (bestProductAuto != null && bestProductAutoAmount.signum() > 0 && remaining.signum() > 0) {
+            productDiscount = bestProductAutoAmount.min(remaining);
+            remaining = remaining.subtract(productDiscount);
+            appliedPromoIds.add(bestProductAuto.id());
+            breakdown.add(new DiscountLine(bestProductAuto.code(), "KM sản phẩm: " + bestProductAuto.name(), productDiscount));
         }
 
-        // 2) Mã giảm giá / Voucher khách chọn hoặc nhập
+        // 2) Khuyến mãi Theo tổng đơn tự động (STEP_AMOUNT hoặc TIERED)
+        BigDecimal orderAutoDiscount = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        if (bestOrderAuto != null && remaining.signum() > 0) {
+            boolean allowWithProduct = allowsStacking(bestOrderAuto, "withProductPromo", true)
+                    && (bestProductAuto == null || allowsStacking(bestProductAuto, "withOrderPromo", true));
+            if (productDiscount.signum() == 0 || allowWithProduct) {
+                BigDecimal orderAmt = computePromoAmount(bestOrderAuto, remaining);
+                if (orderAmt.signum() > 0) {
+                    orderAutoDiscount = orderAmt.min(remaining);
+                    remaining = remaining.subtract(orderAutoDiscount);
+                    appliedPromoIds.add(bestOrderAuto.id());
+                    breakdown.add(new DiscountLine(bestOrderAuto.code(), "KM tự động: " + bestOrderAuto.name(), orderAutoDiscount));
+                }
+            }
+        }
+
+        BigDecimal autoDiscount = productDiscount.add(orderAutoDiscount).setScale(2, RoundingMode.HALF_UP);
+
+        // 3) Mã giảm giá / Voucher riêng khách chọn hoặc nhập
         PromotionResponse chosenVoucher = null;
         BigDecimal voucherDiscount = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
         if (requestedCode != null) {
@@ -365,25 +433,29 @@ public class PromotionService {
                         .findFirst()
                         .orElseThrow(() -> new BadRequestException("Mã giảm giá không tồn tại hoặc đã ngừng áp dụng: " + requestedCode));
             }
-            String err = ineligibilityReason(chosenVoucher, subtotal, totalQuantity, vip.isVip(), today);
+            String err = ineligibilityReason(chosenVoucher, subtotal, totalQuantity, vip, today, nowDt);
             if (err != null) {
                 throw new BadRequestException("Không áp dụng được mã " + requestedCode + ": " + err);
             }
-            // Nếu người dùng gõ trực tiếp mã trùng với chương trình auto_apply thì tính vào voucher, không nhân đôi
-            if (bestAuto != null && bestAuto.id().equals(chosenVoucher.id())) {
-                bestAuto = null;
-                remaining = subtotal;
-                autoDiscount = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
-                breakdown.clear();
+            if (bestProductAuto != null && !allowsStacking(chosenVoucher, "withProductPromo", true)) {
+                throw new BadRequestException("Mã " + requestedCode + " không hỗ trợ cộng dồn với khuyến mãi sản phẩm đang áp dụng");
             }
-            voucherDiscount = computePromoAmount(chosenVoucher, remaining).min(remaining);
+            if (bestOrderAuto != null && !allowsStacking(chosenVoucher, "withOrderPromo", true)) {
+                throw new BadRequestException("Mã " + requestedCode + " không hỗ trợ cộng dồn với khuyến mãi tổng đơn");
+            }
+
+            BigDecimal rawVoucher = "PRODUCT".equals(chosenVoucher.campaignKind())
+                    ? computeProductPromoAmount(chosenVoucher, items)
+                    : computePromoAmount(chosenVoucher, remaining);
+            voucherDiscount = rawVoucher.min(remaining);
             if (voucherDiscount.signum() > 0) {
                 remaining = remaining.subtract(voucherDiscount);
+                appliedPromoIds.add(chosenVoucher.id());
                 breakdown.add(new DiscountLine(chosenVoucher.code(), "Voucher " + chosenVoucher.code() + " (" + chosenVoucher.name() + ")", voucherDiscount));
             }
         }
 
-        // 3) Ưu đãi tự động dành cho Khách hàng VIP (5% VIP / 8% VVIP, tối đa 300K) khi chưa dùng voucher VIP riêng
+        // 4) Ưu đãi tự động dành cho Khách hàng VIP (5% VIP / 8% VVIP, tối đa 300K)
         BigDecimal vipDiscount = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
         boolean usedDedicatedVipVoucher = chosenVoucher != null && chosenVoucher.vipOnly();
         if (vip.isVip() && vip.vipDiscountPercent() > 0 && !usedDedicatedVipVoucher && remaining.signum() > 0) {
@@ -397,7 +469,7 @@ public class PromotionService {
             }
         }
 
-        // 4) Giảm trực tiếp thêm tại quầy (nếu thu ngân nhập tay số tiền giảm > tổng giảm tự động, hoặc cộng thêm)
+        // 5) Giảm trực tiếp tại quầy
         BigDecimal manualDiscount = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
         if (manualDiscountAmount != null && manualDiscountAmount.signum() > 0) {
             BigDecimal requestedManual = money(manualDiscountAmount);
@@ -414,15 +486,14 @@ public class PromotionService {
         BigDecimal totalDiscount = subtotal.subtract(remaining).setScale(2, RoundingMode.HALF_UP);
         BigDecimal finalAmount = remaining.max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
 
-        Long appliedPromoId = chosenVoucher != null ? chosenVoucher.id() : (bestAuto != null ? bestAuto.id() : null);
-        String appliedCode = chosenVoucher != null ? chosenVoucher.code() : (bestAuto != null ? bestAuto.code() : null);
+        PromotionResponse primaryPromo = chosenVoucher != null ? chosenVoucher
+                : (bestOrderAuto != null ? bestOrderAuto : bestProductAuto);
+        Long appliedPromoId = primaryPromo != null ? primaryPromo.id() : null;
+        String appliedCode = primaryPromo != null ? primaryPromo.code() : null;
 
         if (consume) {
-            if (chosenVoucher != null && voucherDiscount.signum() > 0) {
-                jdbc.update("UPDATE promotions SET used_count = used_count + 1, updated_at = now() WHERE id = ?", chosenVoucher.id());
-            }
-            if (bestAuto != null && autoDiscount.signum() > 0) {
-                jdbc.update("UPDATE promotions SET used_count = used_count + 1, updated_at = now() WHERE id = ?", bestAuto.id());
+            for (Long pid : new LinkedHashSet<>(appliedPromoIds)) {
+                jdbc.update("UPDATE promotions SET used_count = used_count + 1, updated_at = now() WHERE id = ?", pid);
             }
         }
 
@@ -468,6 +539,25 @@ public class PromotionService {
                     raw = steps.multiply(p.discountValue()).setScale(2, RoundingMode.HALF_UP);
                 }
             }
+            case "TIERED" -> {
+                raw = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+                if (p.config() != null && p.config().has("orderTiers") && p.config().get("orderTiers").isArray()) {
+                    BigDecimal bestTierMin = BigDecimal.valueOf(-1);
+                    for (JsonNode t : p.config().get("orderTiers")) {
+                        BigDecimal minAmt = BigDecimal.valueOf(t.path("minAmount").asDouble(0));
+                        BigDecimal discAmt = BigDecimal.valueOf(t.path("discountAmount").asDouble(0));
+                        if (minAmt.signum() > 0 && discAmt.signum() > 0
+                                && baseAmount.compareTo(minAmt) >= 0
+                                && minAmt.compareTo(bestTierMin) > 0) {
+                            bestTierMin = minAmt;
+                            raw = discAmt.setScale(2, RoundingMode.HALF_UP);
+                        }
+                    }
+                } else if (baseAmount.compareTo(p.minOrderAmount()) >= 0) {
+                    raw = p.discountValue().setScale(2, RoundingMode.HALF_UP);
+                }
+            }
+            case "FLAT_PRICE" -> raw = baseAmount.subtract(p.discountValue()).max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
             default -> raw = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
         }
         if (p.maxDiscountAmount() != null && p.maxDiscountAmount().signum() > 0 && raw.compareTo(p.maxDiscountAmount()) > 0) {
@@ -476,19 +566,102 @@ public class PromotionService {
         return raw.min(baseAmount).max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
     }
 
-    private String ineligibilityReason(PromotionResponse p, BigDecimal subtotal, int totalQuantity,
-                                       boolean customerIsVip, LocalDate today) {
-        if (!p.isActive()) return "Chương trình đã tạm dừng";
-        if (p.validFrom() != null && today.isBefore(p.validFrom())) {
-            return "Chưa đến ngày áp dụng (" + p.validFrom() + ")";
+    private static BigDecimal computeProductPromoAmount(PromotionResponse p, List<CartItemInput> items) {
+        if (items == null || items.isEmpty()) {
+            return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
         }
-        if (p.validUntil() != null && today.isAfter(p.validUntil())) {
-            return "Đã hết hạn (" + p.validUntil() + ")";
+        JsonNode cfg = p.config();
+        String scope = cfg != null ? cfg.path("productScope").asText("ALL") : "ALL";
+        Set<Long> catIds = readIdSet(cfg, "categoryIds");
+        Set<Long> prodIds = readIdSet(cfg, "productIds");
+
+        BigDecimal totalOff = BigDecimal.ZERO;
+        BigDecimal matchedSubtotal = BigDecimal.ZERO;
+        for (CartItemInput item : items) {
+            if (item.productId() == null || item.unitPrice() == null) continue;
+            int qty = item.quantity() == null ? 1 : Math.max(1, item.quantity());
+            boolean matches = switch (scope) {
+                case "CATEGORIES" -> item.categoryId() != null && catIds.contains(item.categoryId());
+                case "PRODUCTS" -> prodIds.contains(item.productId());
+                default -> true;
+            };
+            if (!matches) continue;
+
+            BigDecimal unit = item.unitPrice();
+            BigDecimal lineSub = unit.multiply(BigDecimal.valueOf(qty));
+            matchedSubtotal = matchedSubtotal.add(lineSub);
+
+            BigDecimal lineOff = switch (p.promoType()) {
+                case "PERCENT" -> lineSub.multiply(p.discountValue()).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+                case "FIXED" -> unit.min(p.discountValue()).multiply(BigDecimal.valueOf(qty));
+                case "FLAT_PRICE" -> unit.subtract(p.discountValue()).max(BigDecimal.ZERO).multiply(BigDecimal.valueOf(qty));
+                default -> BigDecimal.ZERO;
+            };
+            totalOff = totalOff.add(lineOff);
+        }
+        if (p.maxDiscountAmount() != null && p.maxDiscountAmount().signum() > 0 && totalOff.compareTo(p.maxDiscountAmount()) > 0) {
+            totalOff = p.maxDiscountAmount();
+        }
+        return totalOff.min(matchedSubtotal).max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private static Set<Long> readIdSet(JsonNode cfg, String field) {
+        if (cfg == null || !cfg.has(field) || !cfg.get(field).isArray()) {
+            return Set.of();
+        }
+        Set<Long> set = new HashSet<>();
+        for (JsonNode n : cfg.get(field)) {
+            if (n.canConvertToLong()) set.add(n.asLong());
+        }
+        return set;
+    }
+
+    private static boolean allowsStacking(PromotionResponse p, String ruleKey, boolean defaultVal) {
+        if (p.config() == null || !p.config().has("stacking")) return defaultVal;
+        JsonNode stacking = p.config().get("stacking");
+        return stacking.has(ruleKey) ? stacking.get(ruleKey).asBoolean(defaultVal) : defaultVal;
+    }
+
+    private String ineligibilityReason(PromotionResponse p, BigDecimal subtotal, int totalQuantity,
+                                       VipStatus vip, LocalDate today, LocalDateTime nowDt) {
+        if (!p.isActive()) return "Chương trình đã tạm dừng";
+        if (p.config() != null) {
+            String startAt = p.config().path("startAt").asText("");
+            String endAt = p.config().path("endAt").asText("");
+            if (!startAt.isBlank()) {
+                try {
+                    if (nowDt.isBefore(LocalDateTime.parse(startAt))) {
+                        return "Chưa đến giờ áp dụng (" + startAt.replace('T', ' ') + ")";
+                    }
+                } catch (Exception ignored) {}
+            } else if (p.validFrom() != null && today.isBefore(p.validFrom())) {
+                return "Chưa đến ngày áp dụng (" + p.validFrom() + ")";
+            }
+            if (!endAt.isBlank()) {
+                try {
+                    if (nowDt.isAfter(LocalDateTime.parse(endAt))) {
+                        return "Đã hết hạn (" + endAt.replace('T', ' ') + ")";
+                    }
+                } catch (Exception ignored) {}
+            } else if (p.validUntil() != null && today.isAfter(p.validUntil())) {
+                return "Đã hết hạn (" + p.validUntil() + ")";
+            }
+            String audience = p.config().path("targetAudience").asText("ALL");
+            if ("NEW".equals(audience) && vip.paidOrders() > 0) {
+                return "Chỉ dành riêng cho Khách hàng mới";
+            }
+        } else {
+            if (p.validFrom() != null && today.isBefore(p.validFrom())) {
+                return "Chưa đến ngày áp dụng (" + p.validFrom() + ")";
+            }
+            if (p.validUntil() != null && today.isAfter(p.validUntil())) {
+                return "Đã hết hạn (" + p.validUntil() + ")";
+            }
         }
         if (p.usageLimit() != null && p.usedCount() >= p.usageLimit()) {
             return "Đã hết lượt sử dụng";
         }
-        if (p.vipOnly() && !customerIsVip) {
+        if (p.vipOnly() && !vip.isVip()) {
             return "Chỉ dành riêng cho Khách hàng VIP";
         }
         if (p.minQuantity() > 1 && totalQuantity < p.minQuantity()) {
@@ -519,8 +692,39 @@ public class PromotionService {
         }
     }
 
+    private String resolveCampaignKind(SavePromotionRequest req) {
+        if (req.campaignKind() != null && !req.campaignKind().isBlank()) {
+            return req.campaignKind().trim().toUpperCase(Locale.ROOT);
+        }
+        if ("STEP_AMOUNT".equals(req.promoType()) || "TIERED".equals(req.promoType())) {
+            return "ORDER_TOTAL";
+        }
+        return "VOUCHER";
+    }
+
+    private String serializeConfig(JsonNode config) {
+        if (config == null || config.isNull()) return null;
+        try {
+            return objectMapper.writeValueAsString(config);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     private PromotionResponse mapPromotion(ResultSet rs) throws SQLException {
         String type = rs.getString("promo_type");
+        String kind = rs.getString("campaign_kind");
+        if (kind == null || kind.isBlank()) {
+            kind = "STEP_AMOUNT".equals(type) || "TIERED".equals(type) ? "ORDER_TOTAL" : "VOUCHER";
+        }
+        JsonNode config = null;
+        String rawConfig = rs.getString("config_json");
+        if (rawConfig != null && !rawConfig.isBlank()) {
+            try {
+                config = objectMapper.readTree(rawConfig);
+            } catch (Exception ignored) {}
+        }
+
         BigDecimal dval = rs.getBigDecimal("discount_value");
         BigDecimal step = rs.getBigDecimal("step_amount");
         BigDecimal minOrd = rs.getBigDecimal("min_order_amount");
@@ -549,16 +753,35 @@ public class PromotionService {
                 vf == null ? null : vf.toLocalDate(),
                 vu == null ? null : vu.toLocalDate(),
                 rs.getBoolean("is_active"),
-                buildRuleSummary(type, dval, step, minOrd, minQty, maxDisc, vipOnly, autoApply),
-                toInstant(rs.getTimestamp("created_at"))
+                buildRuleSummary(type, kind, dval, step, minOrd, minQty, maxDisc, vipOnly, autoApply, config),
+                toInstant(rs.getTimestamp("created_at")),
+                kind,
+                config
         );
     }
 
     public static String buildRuleSummary(String type, BigDecimal dval, BigDecimal step, BigDecimal minOrd,
                                           int minQty, BigDecimal maxDisc, boolean vipOnly, boolean autoApply) {
+        return buildRuleSummary(type, "VOUCHER", dval, step, minOrd, minQty, maxDisc, vipOnly, autoApply, null);
+    }
+
+    public static String buildRuleSummary(String type, String kind, BigDecimal dval, BigDecimal step, BigDecimal minOrd,
+                                          int minQty, BigDecimal maxDisc, boolean vipOnly, boolean autoApply, JsonNode config) {
         List<String> parts = new ArrayList<>();
         if ("STEP_AMOUNT".equals(type) && step != null) {
             parts.add("Cứ mỗi " + formatVnd(step) + " giảm " + formatVnd(dval));
+        } else if ("TIERED".equals(type) && config != null && config.has("orderTiers") && config.get("orderTiers").isArray()) {
+            List<String> tierParts = new ArrayList<>();
+            for (JsonNode t : config.get("orderTiers")) {
+                BigDecimal minAmt = BigDecimal.valueOf(t.path("minAmount").asDouble(0));
+                BigDecimal discAmt = BigDecimal.valueOf(t.path("discountAmount").asDouble(0));
+                if (minAmt.signum() > 0 && discAmt.signum() > 0) {
+                    tierParts.add("Đơn từ " + formatVnd(minAmt) + " giảm " + formatVnd(discAmt));
+                }
+            }
+            parts.add(tierParts.isEmpty() ? "Giảm bậc thang theo đơn" : String.join(" · ", tierParts));
+        } else if ("FLAT_PRICE".equals(type)) {
+            parts.add("Đồng giá " + formatVnd(dval));
         } else if ("PERCENT".equals(type)) {
             String s = "Giảm " + dval.stripTrailingZeros().toPlainString() + "%";
             if (maxDisc != null && maxDisc.signum() > 0) s += " (tối đa " + formatVnd(maxDisc) + ")";
@@ -566,7 +789,7 @@ public class PromotionService {
         } else {
             parts.add("Giảm trực tiếp " + formatVnd(dval));
         }
-        if (minOrd != null && minOrd.signum() > 0 && !"STEP_AMOUNT".equals(type)) {
+        if (minOrd != null && minOrd.signum() > 0 && !"STEP_AMOUNT".equals(type) && !"TIERED".equals(type)) {
             parts.add("Đơn từ " + formatVnd(minOrd));
         }
         if (minQty > 1) {

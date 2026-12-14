@@ -213,11 +213,21 @@ public class RetailOrderService {
 
         RetailPricing.Result basePriced = RetailPricing.calculate(pricingLines, BigDecimal.ZERO, null);
         int totalQty = items.stream().mapToInt(i -> i.getQuantity() == null ? 0 : i.getQuantity()).sum();
+        List<com.fitos.promotion.PromotionDtos.CartItemInput> promoItems = items.stream()
+                .map(i -> new com.fitos.promotion.PromotionDtos.CartItemInput(
+                        i.getProductId(),
+                        i.getProductId() != null && lockedProducts.containsKey(i.getProductId())
+                                ? lockedProducts.get(i.getProductId()).getCategoryId() : null,
+                        i.getPlanId(),
+                        i.getQuantity(),
+                        i.getUnitPrice()))
+                .toList();
         var promoEval = promotionService.applyAndConsume(
                 studioId,
                 customer.getId(),
                 basePriced.subtotal(),
                 totalQty,
+                promoItems,
                 req.getDiscountCode(),
                 req.getDiscountAmount());
 

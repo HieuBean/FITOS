@@ -1,5 +1,6 @@
 package com.fitos.promotion;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fitos.promotion.PromotionDtos.PromotionResponse;
 import com.fitos.promotion.PromotionDtos.VipStatus;
 import org.junit.jupiter.api.DisplayName;
@@ -11,6 +12,8 @@ import java.time.Instant;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PromotionServiceTest {
+
+    private static final ObjectMapper MAPPER = new ObjectMapper();
 
     @Test
     @DisplayName("STEP_AMOUNT: Cứ mỗi 1.000.000đ giảm 100.000đ tính đúng bậc thang lũy tiến")
@@ -70,5 +73,37 @@ class PromotionServiceTest {
         assertTrue(vvip.isVip());
         assertEquals("VVIP", vvip.vipTier());
         assertEquals(8, vvip.vipDiscountPercent());
+    }
+
+    @Test
+    @DisplayName("TIERED: Chọn đúng bậc giảm cao nhất đạt ngưỡng đơn")
+    void tiered_picksHighestMatchingThreshold() throws Exception {
+        var config = MAPPER.readTree("""
+                {"orderTiers":[{"minAmount":500000,"discountAmount":80000},{"minAmount":1000000,"discountAmount":180000}]}
+                """);
+        PromotionResponse promo = new PromotionResponse(
+                3L, "ORD_TEST", "Giảm bậc thang", null,
+                "TIERED", new BigDecimal("80000.00"), null, new BigDecimal("500000.00"),
+                1, null, false, true, null, 0, null, null, true,
+                "Giảm bậc thang", Instant.now(), "ORDER_TOTAL", config
+        );
+
+        assertEquals(new BigDecimal("0.00"), PromotionService.computePromoAmount(promo, new BigDecimal("450000.00")));
+        assertEquals(new BigDecimal("80000.00"), PromotionService.computePromoAmount(promo, new BigDecimal("700000.00")));
+        assertEquals(new BigDecimal("180000.00"), PromotionService.computePromoAmount(promo, new BigDecimal("1200000.00")));
+    }
+
+    @Test
+    @DisplayName("FLAT_PRICE: Tính đúng mức giảm khi đồng giá sản phẩm")
+    void flatPrice_computesReductionToTargetPrice() {
+        PromotionResponse promo = new PromotionResponse(
+                4L, "PROD_FLAT", "Đồng giá 49K", null,
+                "FLAT_PRICE", new BigDecimal("49000.00"), null, BigDecimal.ZERO,
+                1, null, false, true, null, 0, null, null, true,
+                "Đồng giá 49.000₫", Instant.now(), "PRODUCT", null
+        );
+
+        assertEquals(new BigDecimal("40000.00"), PromotionService.computePromoAmount(promo, new BigDecimal("89000.00")));
+        assertEquals(new BigDecimal("0.00"), PromotionService.computePromoAmount(promo, new BigDecimal("30000.00")));
     }
 }

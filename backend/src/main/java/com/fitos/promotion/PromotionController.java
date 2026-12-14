@@ -59,6 +59,13 @@ public class PromotionController {
         return promotionService.toggle(id);
     }
 
+    @DeleteMapping("/{id}")
+    @PreAuthorize(Roles.MANAGEMENT)
+    public ResponseEntity<Void> delete(@PathVariable Long id) {
+        promotionService.delete(id);
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/preview")
     @PreAuthorize(Roles.STAFF_OR_MEMBER)
     public PricingPreviewResponse preview(@Valid @RequestBody PreviewPricingRequest request) {
