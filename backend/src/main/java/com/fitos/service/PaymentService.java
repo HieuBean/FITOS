@@ -15,7 +15,9 @@ import com.fitos.repository.PaymentRepository;
 import com.fitos.security.StudioContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -46,6 +48,43 @@ public class PaymentService {
     private final OrderService orderService;
     private final ServiceActivationService activationService;
     private final ObjectMapper objectMapper;
+
+    @Value("${payment.webhook.secret:fitos-dev-webhook-secret-change-in-prod}")
+    private String webhookSecret;
+
+    public void verifyWebhookSignature(PaymentCallbackRequest req, String signatureHeader) {
+        if (signatureHeader == null || signatureHeader.isBlank()) {
+            throw new AccessDeniedException("Thiếu chữ ký xác thực webhook (X-Webhook-Signature)");
+        }
+        String canonical = req.transactionRef() + "|" + req.status() + "|"
+                + (req.gatewayReference() == null ? "" : req.gatewayReference());
+        String expected = computeHmacSha256Hex(canonical, webhookSecret);
+        String provided = signatureHeader.trim().toLowerCase();
+        if (provided.startsWith("sha256=")) {
+            provided = provided.substring(7);
+        }
+        if (!java.security.MessageDigest.isEqual(
+                expected.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                provided.getBytes(java.nio.charset.StandardCharsets.UTF_8))) {
+            throw new AccessDeniedException("Chữ ký webhook thanh toán không hợp lệ");
+        }
+    }
+
+    public static String computeHmacSha256Hex(String data, String secret) {
+        try {
+            javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
+            mac.init(new javax.crypto.spec.SecretKeySpec(
+                    secret.getBytes(java.nio.charset.StandardCharsets.UTF_8), "HmacSHA256"));
+            byte[] raw = mac.doFinal(data.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder(raw.length * 2);
+            for (byte b : raw) {
+                sb.append(String.format("%02x", b));
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            throw new IllegalStateException("Không thể tính chữ ký HMAC-SHA256", e);
+        }
+    }
     private final JdbcTemplate jdbc;
 
     @Transactional
@@ -134,6 +173,9 @@ public class PaymentService {
 
     @Transactional(readOnly = true)
     public List<PaymentResponse> byOrder(Long orderId) {
+        Long studioId = StudioContext.currentStudioId();
+        orderRepository.findByIdAndStudioId(orderId, studioId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng: " + orderId));
         return paymentRepository.findByOrderIdOrderByCreatedAtDesc(orderId).stream()
                 .map(payment -> toResponse(payment, false))
                 .toList();

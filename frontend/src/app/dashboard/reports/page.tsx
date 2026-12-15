@@ -315,7 +315,7 @@ function ReportsContent() {
   }
 
   function applyFilters() {
-    if ((tab === 'day' && invalidDates) || (tab === 'people' && peoplePeriod === 'years' && invalidYears)) return;
+    if (((tab === 'day' || tab === 'extended') && invalidDates) || (tab === 'people' && peoplePeriod === 'years' && invalidYears)) return;
     setPage(0);
     setApplied({ from, to, year, fromYear, toYear, version: applied.version + 1 });
   }
@@ -324,8 +324,8 @@ function ReportsContent() {
     if (exporting) return;
     setExporting(true);
     try {
-      const exportFrom = tab === 'day' ? applied.from : (tab === 'people' && peoplePeriod === 'years') ? `${applied.fromYear}-01-01` : `${applied.year}-01-01`;
-      const exportTo = tab === 'day' ? applied.to : (tab === 'people' && peoplePeriod === 'years') ? `${applied.toYear}-12-31` : `${applied.year}-12-31`;
+      const exportFrom = (tab === 'day' || tab === 'extended') ? applied.from : (tab === 'people' && peoplePeriod === 'years') ? `${applied.fromYear}-01-01` : `${applied.year}-01-01`;
+      const exportTo = (tab === 'day' || tab === 'extended') ? applied.to : (tab === 'people' && peoplePeriod === 'years') ? `${applied.toYear}-12-31` : `${applied.year}-12-31`;
       const response = await api.get(`/analytics/export.${extension}`, {
         params: { from: exportFrom, to: exportTo, year: applied.year,
           fromYear: applied.fromYear, toYear: applied.toYear }, responseType: 'blob',

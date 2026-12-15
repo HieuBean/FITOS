@@ -130,6 +130,22 @@ public class OrderService {
         Long studioId = StudioContext.currentStudioId();
         Order order = orderRepository.findByIdAndStudioId(id, studioId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng: " + id));
+        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.getPrincipal() instanceof com.fitos.security.UserPrincipal principal) {
+            boolean isStaff = principal.getAuthorities().stream()
+                    .anyMatch(a -> {
+                        String role = a.getAuthority();
+                        return "ROLE_ADMIN".equals(role) || "ROLE_MANAGER".equals(role)
+                                || "ROLE_RECEPTIONIST".equals(role) || "ROLE_PLATFORM_ADMIN".equals(role);
+                    });
+            if (!isStaff) {
+                Customer me = customerRepository.findByUserIdAndStudioId(principal.getId(), studioId)
+                        .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng: " + id));
+                if (!me.getId().equals(order.getCustomerId())) {
+                    throw new org.springframework.security.access.AccessDeniedException("Bạn không có quyền xem đơn hàng này");
+                }
+            }
+        }
         return toResponse(order, customerName(order.getCustomerId(), studioId),
                 orderItemRepository.findByOrderId(order.getId()));
     }

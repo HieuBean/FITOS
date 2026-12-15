@@ -214,7 +214,7 @@ public class PublicStorefrontController {
                     .autoSettle(false)
                     .build();
 
-            RetailOrderResponse created = sanitizeForCustomer(retailOrderService.createOrder(orderReq));
+            RetailOrderResponse created = sanitizeForCustomer(retailOrderService.createCustomerOrder(orderReq));
             return new ResponseEntity<>(created, HttpStatus.CREATED);
         });
     }

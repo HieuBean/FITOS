@@ -239,7 +239,7 @@ public class RetailOrderService {
         Order order = Order.builder()
                 .studioId(studioId)
                 .customerId(customer.getId())
-                .orderReference(nextReference("POS"))
+                .orderReference(nextReference(requireStaffConfirmation ? "ONL" : "POS"))
                 .orderType("RETAIL")
                 .status("PENDING")
                 .subtotalAmount(promoEval.originalAmount())
@@ -300,15 +300,31 @@ public class RetailOrderService {
             throw new BadRequestException("Không thể xác nhận đơn ở trạng thái " + order.getStatus());
         }
 
-        com.fitos.employee.StudioEmployee emp = studioEmployeeService.resolveRequiredForOrderConfirmation(
-                studioId,
-                req == null ? null : req.getEmployeeName(),
-                req == null ? null : req.getEmployeeId()
-        );
+        Long reqEmpId = req == null ? null : req.getEmployeeId();
+        String reqEmpName = req == null ? null : req.getEmployeeName();
+        User actor = actorId == null ? null : userRepository.findById(actorId).orElse(null);
 
-        order.setConfirmedEmployeeId(emp.getId());
-        order.setConfirmedByCode(emp.getEmployeeCode());
-        order.setConfirmedByName(emp.getFullName());
+        com.fitos.employee.StudioEmployee emp = null;
+        if (reqEmpId != null) {
+            emp = studioEmployeeService.resolveRequiredForOrderConfirmation(studioId, reqEmpName, reqEmpId);
+        } else if (actor == null && reqEmpName != null && !reqEmpName.isBlank()) {
+            emp = studioEmployeeService.resolveRequiredForOrderConfirmation(studioId, reqEmpName, null);
+        }
+
+        if (emp != null) {
+            order.setConfirmedEmployeeId(emp.getId());
+            order.setConfirmedByCode(emp.getEmployeeCode());
+            order.setConfirmedByName(emp.getFullName());
+        } else if (actor != null) {
+            order.setConfirmedEmployeeId(null);
+            order.setConfirmedByCode(actor.resolveEmployeeCode());
+            order.setConfirmedByName(
+                    actor.getFullName() != null && !actor.getFullName().isBlank()
+                            ? actor.getFullName()
+                            : actor.getEmail());
+        } else {
+            throw new BadRequestException("Không xác định được nhân viên xác nhận đơn hàng.");
+        }
         if (actorId != null) {
             order.setConfirmedBy(actorId);
         }
@@ -456,6 +472,10 @@ public class RetailOrderService {
             }
         }
 
+        if (order.getPromotionId() != null) {
+            promotionService.releaseUsedCount(studioId, order.getPromotionId());
+        }
+
         order.setStatus("CANCELLED");
         order.setCancelledAt(Instant.now());
         return toResponse(orderRepository.save(order));
@@ -481,29 +501,37 @@ public class RetailOrderService {
         // Số lượng đã trả trước đó theo từng dòng gốc
         Map<Long, Integer> alreadyReturned = returnedQuantities(studioId, orderId);
 
+        // Gộp các dòng trùng orderItemId trước khi kiểm tra số lượng trả (chống trả trùng vượt quá số lượng mua)
+        LinkedHashMap<Long, Integer> mergedReturnQty = new LinkedHashMap<>();
+        for (RetailReturnItemRequest line : req.getItems()) {
+            mergedReturnQty.merge(line.getOrderItemId(), line.getQuantity(), Integer::sum);
+        }
+
         List<OrderItem> returnItems = new ArrayList<>();
         List<RetailPricing.Line> pricingLines = new ArrayList<>();
 
-        for (RetailReturnItemRequest line : req.getItems()) {
-            OrderItem source = byId.get(line.getOrderItemId());
+        for (Map.Entry<Long, Integer> entry : mergedReturnQty.entrySet()) {
+            Long itemId = entry.getKey();
+            int qty = entry.getValue();
+            OrderItem source = byId.get(itemId);
             if (source == null) {
-                throw new BadRequestException("Dòng hàng không thuộc đơn này: " + line.getOrderItemId());
+                throw new BadRequestException("Dòng hàng không thuộc đơn này: " + itemId);
             }
             if (!"PRODUCT".equals(source.getItemType())) {
                 throw new BadRequestException("Chỉ trả được hàng hoá, không trả gói tập hoặc suất lớp");
             }
             int returned = alreadyReturned.getOrDefault(source.getId(), 0);
-            if (returned + line.getQuantity() > source.getQuantity()) {
+            if (returned + qty > source.getQuantity()) {
                 throw new BadRequestException("Số lượng trả vượt quá số đã mua cho: " + source.getItemName());
             }
 
-            BigDecimal lineTotal = money(source.getUnitPrice().multiply(BigDecimal.valueOf(line.getQuantity())));
+            BigDecimal lineTotal = money(source.getUnitPrice().multiply(BigDecimal.valueOf(qty)));
             returnItems.add(OrderItem.builder()
                     .studioId(studioId)
                     .itemType("PRODUCT")
                     .productId(source.getProductId())
                     .itemName(source.getItemName())
-                    .quantity(line.getQuantity())
+                    .quantity(qty)
                     .unitPrice(source.getUnitPrice())
                     .totalPrice(lineTotal)
                     .unitCost(source.getUnitCost() == null ? BigDecimal.ZERO : source.getUnitCost())
@@ -512,10 +540,33 @@ public class RetailOrderService {
                     .build());
             pricingLines.add(new RetailPricing.Line(source.getUnitPrice(),
                     source.getUnitCost() == null ? BigDecimal.ZERO : source.getUnitCost(),
-                    line.getQuantity(), source.getVatRate()));
+                    qty, source.getVatRate()));
         }
 
         RetailPricing.Result priced = RetailPricing.calculate(pricingLines, null, null);
+
+        // Phân bổ giảm giá của đơn gốc theo tỷ trọng để không hoàn lố số tiền khách đã thực trả
+        BigDecimal refundDiscount = BigDecimal.ZERO;
+        if (original.getDiscountAmount() != null
+                && original.getDiscountAmount().signum() > 0
+                && original.getSubtotalAmount() != null
+                && original.getSubtotalAmount().signum() > 0) {
+            refundDiscount = priced.subtotal()
+                    .multiply(original.getDiscountAmount())
+                    .divide(original.getSubtotalAmount(), 2, RoundingMode.HALF_UP)
+                    .min(priced.subtotal());
+        }
+        BigDecimal alreadyRefundedAmount = orderRepository.findRetailBetween(studioId,
+                        Instant.EPOCH, Instant.now().plusSeconds(60)).stream()
+                .filter(o -> "RETAIL_RETURN".equals(o.getOrderType())
+                        && original.getId().equals(o.getParentOrderId()))
+                .map(o -> o.getTotalAmount() == null ? BigDecimal.ZERO : o.getTotalAmount())
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal maxRefundable = (original.getTotalAmount() == null ? BigDecimal.ZERO : original.getTotalAmount())
+                .subtract(alreadyRefundedAmount)
+                .max(BigDecimal.ZERO);
+        BigDecimal netRefund = priced.subtotal().subtract(refundDiscount).max(BigDecimal.ZERO).min(maxRefundable);
+        BigDecimal effectiveDiscount = priced.subtotal().subtract(netRefund).max(BigDecimal.ZERO);
 
         Order returnOrder = Order.builder()
                 .studioId(studioId)
@@ -524,9 +575,9 @@ public class RetailOrderService {
                 .orderType("RETAIL_RETURN")
                 .status("REFUNDED")
                 .subtotalAmount(priced.subtotal())
-                .discountAmount(BigDecimal.ZERO)
+                .discountAmount(effectiveDiscount)
                 .taxAmount(priced.tax())
-                .totalAmount(priced.total())
+                .totalAmount(netRefund)
                 .notes("Trả hàng đơn " + original.getOrderReference() + ": " + req.getReason())
                 .parentOrderId(original.getId())
                 .createdBy(actorId)
@@ -703,10 +754,12 @@ public class RetailOrderService {
         }
 
         var vip = promotionService.getCustomerVipStatus(studioId, order.getCustomerId());
+        String salesChannel = resolveSalesChannel(order);
         return RetailOrderResponse.builder()
                 .id(order.getId())
                 .orderReference(order.getOrderReference())
                 .orderType(order.getOrderType())
+                .salesChannel(salesChannel)
                 .status(order.getStatus())
                 .customerId(order.getCustomerId())
                 .customerName(customer != null ? customer.getFullName() : null)
@@ -740,6 +793,35 @@ public class RetailOrderService {
     }
 
     // ==================================================================== helper
+    private String resolveSalesChannel(Order order) {
+        String ref = order.getOrderReference() == null ? "" : order.getOrderReference().toUpperCase();
+        if (ref.startsWith("ONL-")) {
+            return "ONLINE";
+        }
+        String notes = order.getNotes() == null ? "" : order.getNotes().toLowerCase();
+        if (notes.contains("online") || notes.contains("storefront") || notes.contains("trang khách") || notes.contains("khách tự đặt")) {
+            return "ONLINE";
+        }
+        if (order.getCreatedBy() == null) {
+            return "ONLINE";
+        }
+        User creator = userRepository.findById(order.getCreatedBy()).orElse(null);
+        if (creator != null) {
+            boolean isStaff = creator.getRoles().stream()
+                    .anyMatch(r -> {
+                        String rn = r.getName() == null ? "" : r.getName().toUpperCase();
+                        return rn.contains("ADMIN") || rn.contains("MANAGER") || rn.contains("RECEPTION") || rn.contains("TRAINER");
+                    });
+            if (!isStaff) {
+                return "ONLINE";
+            }
+        }
+        if ("PENDING".equalsIgnoreCase(order.getStatus()) && order.getConfirmedAt() == null) {
+            return "ONLINE";
+        }
+        return "POS";
+    }
+
     private record NormalizedLine(Long productId, Long planId, Long sessionId, int quantity) {
     }
 

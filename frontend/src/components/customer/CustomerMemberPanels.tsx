@@ -17,6 +17,7 @@ import BookConfirmModal from '@/components/BookConfirmModal';
 import ExerciseDetailDrawer from '@/components/ExerciseDetailDrawer';
 import MembershipBadge from '@/components/MembershipBadge';
 import PasswordInput from '@/components/PasswordInput';
+import OrderDiscountSummary from './OrderDiscountSummary';
 import {
   BookingDto,
   ClassSessionDto,
@@ -1673,30 +1674,15 @@ export function CustomerOrderHistoryModal({
                 </div>
 
                 {/* Tổng kết Giá trước giảm & Giá sau giảm */}
-                <div className="bg-[#F5F5F0] border border-[#DADCD3] rounded-xl p-4 space-y-1.5">
-                  <div className="flex justify-between">
-                    <span className="text-[#5E625A]">Giá trước giảm (Tạm tính):</span>
-                    <span
-                      className={
-                        Number(activeOrder.discountAmount) > 0
-                          ? 'line-through text-[#8A8E85]'
-                          : 'font-bold text-[#111310]'
-                      }
-                    >
-                      {fmtVnd(activeOrder.subtotalAmount)}
-                    </span>
-                  </div>
-                  {Number(activeOrder.discountAmount) > 0 && (
-                    <div className="flex justify-between text-[#526B00] font-bold">
-                      <span>Khuyến mãi ({activeOrder.discountReason || activeOrder.discountCode || 'KM'}):</span>
-                      <span>−{fmtVnd(activeOrder.discountAmount)}</span>
-                    </div>
-                  )}
-                  <div className="flex justify-between text-base font-black text-[#111310] pt-1.5 border-t border-[#DADCD3]">
-                    <span>Giá sau giảm:</span>
-                    <span>{fmtVnd(activeOrder.totalAmount)}</span>
-                  </div>
-                </div>
+                <OrderDiscountSummary
+                  subtotalAmount={Number(activeOrder.subtotalAmount)}
+                  discountAmount={Number(activeOrder.discountAmount)}
+                  totalAmount={Number(activeOrder.totalAmount)}
+                  discountReason={activeOrder.discountReason}
+                  discountCode={activeOrder.discountCode}
+                  subtotalLabel="Giá trước giảm (Tạm tính):"
+                  totalLabel="Giá sau giảm:"
+                />
               </>
             )}
           </div>
@@ -1839,12 +1825,18 @@ export function CustomerPaymentsPanel({
                         <span className="font-extrabold text-sm text-[#111310]">{ord.orderReference}</span>
                         <span
                           className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                            isConfirmed
-                              ? 'bg-[#171A16] text-[#D7FF3F]'
-                              : 'bg-amber-100 text-amber-800'
+                            ord.status === 'CANCELLED'
+                              ? 'bg-red-100 text-red-700'
+                              : isConfirmed
+                                ? 'bg-[#171A16] text-[#D7FF3F]'
+                                : 'bg-amber-100 text-amber-800'
                           }`}
                         >
-                          {isConfirmed ? '✓ Đã xác nhận' : 'Đang xử lý'}
+                          {ord.status === 'CANCELLED'
+                            ? 'Đã huỷ'
+                            : isConfirmed
+                              ? '✓ Đã xác nhận'
+                              : 'Đang xử lý'}
                         </span>
                       </div>
                       <p className="text-[#5E625A] mt-1">

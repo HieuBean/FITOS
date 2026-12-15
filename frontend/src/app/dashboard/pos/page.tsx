@@ -336,12 +336,19 @@ function PosScreen() {
     let cancelled = false;
     const timer = setTimeout(async () => {
       try {
+        const catByProdId = new Map(products.map((p) => [p.id, p.categoryId ?? null]));
         const res = await previewPricing({
           customerId: customer?.id ?? null,
           subtotal,
           totalQuantity: Math.max(1, totalQty),
           discountCode: discountCode.trim() || null,
           manualDiscountAmount: Number(discountAmount) > 0 ? Number(discountAmount) : null,
+          items: cart.map((l) => ({
+            productId: l.productId,
+            categoryId: catByProdId.get(l.productId) ?? null,
+            quantity: l.quantity,
+            unitPrice: l.unitPrice,
+          })),
         });
         if (!cancelled) setPricingPreview(res);
       } catch (err: any) {
@@ -358,7 +365,7 @@ function PosScreen() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [subtotal, totalQty, customer?.id, discountCode, discountAmount]);
+  }, [subtotal, totalQty, customer?.id, discountCode, discountAmount, cart, products]);
 
   const manualDisc = Math.min(Number(discountAmount) || 0, subtotal);
   const discount = pricingPreview ? Number(pricingPreview.totalDiscount) : manualDisc;
@@ -371,6 +378,61 @@ function PosScreen() {
         return sum + (lineTotal * l.vatRate) / (100 + l.vatRate);
       }, 0),
     [cart],
+  );
+
+  // Phân loại mã giảm giá: khả dụng (bật, đưa lên đầu) vs không đủ điều kiện (disable nhưng vẫn hiển thị)
+  const voucherOptions = useMemo(() => {
+    const manualPromos = promotions.filter((p) => !p.autoApply);
+    const previewMap = new Map(
+      (pricingPreview?.availableVouchers || []).map((av) => [av.code.toUpperCase(), av]),
+    );
+    const todayIso = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
+
+    const mapped = manualPromos.map((p) => {
+      const av = previewMap.get(p.code.toUpperCase());
+      if (subtotal <= 0) {
+        return {
+          promo: p,
+          eligible: false,
+          reason: 'Thêm sản phẩm vào giỏ hàng để kiểm tra điều kiện áp dụng',
+          estimatedDiscount: 0,
+        };
+      }
+      if (av) {
+        return {
+          promo: p,
+          eligible: Boolean(av.eligible),
+          reason: av.ineligibleReason || p.ruleSummary,
+          estimatedDiscount: Number(av.estimatedDiscount || 0),
+        };
+      }
+      let fallbackReason = 'Mã chưa đủ điều kiện áp dụng cho đơn này';
+      if (!p.isActive) fallbackReason = 'Chương trình đang tạm dừng';
+      else if (p.validUntil && p.validUntil < todayIso) fallbackReason = 'Mã đã hết hạn sử dụng';
+      else if (p.validFrom && p.validFrom > todayIso) fallbackReason = `Chưa đến ngày áp dụng (${p.validFrom})`;
+      else if (p.usageLimit != null && p.usageLimit > 0 && p.usedCount >= p.usageLimit)
+        fallbackReason = 'Mã đã hết lượt sử dụng';
+      else if (p.minOrderAmount > 0 && subtotal < p.minOrderAmount)
+        fallbackReason = `Đơn tối thiểu ${formatCurrency(Number(p.minOrderAmount))}`;
+      else if (p.minQuantity > 1 && totalQty < p.minQuantity)
+        fallbackReason = `Cần mua tối thiểu ${p.minQuantity} sản phẩm`;
+      return {
+        promo: p,
+        eligible: false,
+        reason: fallbackReason,
+        estimatedDiscount: 0,
+      };
+    });
+
+    return mapped.sort((a, b) => {
+      if (a.eligible !== b.eligible) return a.eligible ? -1 : 1;
+      return b.estimatedDiscount - a.estimatedDiscount;
+    });
+  }, [promotions, pricingPreview, subtotal, totalQty]);
+
+  const eligibleVoucherCount = useMemo(
+    () => voucherOptions.filter((v) => v.eligible).length,
+    [voucherOptions],
   );
   const changeDue = paymentMethod === 'CASH' ? Math.max((Number(cashReceived) || 0) - total, 0) : 0;
   const cashShort = paymentMethod === 'CASH' && cashReceived !== '' && (Number(cashReceived) || 0) < total;
@@ -412,6 +474,7 @@ function PosScreen() {
       setBanner({ kind: 'error', text: 'Giỏ hàng đang trống' });
       return;
     }
+    if (submitting) return;
     if (!customer) {
       setBanner({ kind: 'error', text: 'Chọn khách hàng trước khi thanh toán' });
       return;
@@ -436,6 +499,23 @@ function PosScreen() {
       });
       const rc = await getReceipt(order.id);
       setReceipt(rc);
+      // Xoá giỏ và xoay vòng clientRequestId ngay khi đơn đã thanh toán thành công (tránh nhấn Esc + F4 tạo replay đơn cũ)
+      setCart([]);
+      setQuantityDrafts({});
+      setDiscountAmount('');
+      setDiscountCode('');
+      setPricingPreview(null);
+      setCashReceived('');
+      setNotes('');
+      clientRequestIdRef.current =
+        typeof crypto !== 'undefined' && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `pos-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      try {
+        localStorage.removeItem(CART_STORAGE_KEY);
+      } catch {
+        // ignore storage errors
+      }
       lowStock().then(setLowStockItems).catch(() => {});
       loadProducts();
     } catch (err: any) {
@@ -797,9 +877,16 @@ function PosScreen() {
             <div className="border-t border-[#DADCD3] p-4 space-y-3">
               {/* Chọn nhanh Voucher / Mã giảm giá */}
               <div>
-                <label htmlFor="pos-voucher" className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#5E625A]">
-                  Mã giảm giá / Voucher
-                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="pos-voucher" className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#5E625A]">
+                    Mã giảm giá / Voucher
+                  </label>
+                  {voucherOptions.length > 0 && subtotal > 0 && (
+                    <span className="text-[10px] font-bold text-[#526B00]">
+                      {eligibleVoucherCount}/{voucherOptions.length} khả dụng
+                    </span>
+                  )}
+                </div>
                 <div className="mt-1 flex gap-1.5">
                   <input
                     id="pos-voucher"
@@ -818,23 +905,41 @@ function PosScreen() {
                     </button>
                   )}
                 </div>
-                {promotions.filter((p) => !p.autoApply).length > 0 && (
-                  <div className="mt-1.5 flex flex-wrap gap-1">
-                    {promotions.filter((p) => !p.autoApply).map((p) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => setDiscountCode((cur) => (cur === p.code ? '' : p.code))}
-                        title={p.ruleSummary}
-                        className={`rounded-md px-2 py-1 text-[10px] font-bold border ${
-                          discountCode === p.code
-                            ? 'bg-[#171A16] text-[#D7FF3F] border-[#171A16]'
-                            : 'bg-[#FAFBF8] text-[#111310] border-[#DADCD3] hover:bg-[#F3F9E1]'
-                        }`}
-                      >
-                        {p.vipOnly ? `👑 ${p.code}` : p.code}
-                      </button>
-                    ))}
+                {voucherOptions.length > 0 && (
+                  <div
+                    data-testid="pos-voucher-chips"
+                    className="mt-2 flex flex-wrap gap-1.5"
+                  >
+                    {voucherOptions.map(({ promo: p, eligible, reason, estimatedDiscount }) => {
+                      const isSelected = discountCode === p.code;
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          data-testid={`pos-voucher-chip-${p.code}`}
+                          data-eligible={eligible ? 'true' : 'false'}
+                          disabled={!eligible && !isSelected}
+                          onClick={() => {
+                            if (!eligible && !isSelected) return;
+                            setDiscountCode((cur) => (cur === p.code ? '' : p.code));
+                          }}
+                          title={
+                            eligible
+                              ? `${p.ruleSummary}${estimatedDiscount > 0 ? ` · Dự kiến giảm ${formatCurrency(estimatedDiscount)}` : ''}`
+                              : `Không áp dụng được: ${reason}`
+                          }
+                          className={`rounded-md px-2 py-1 text-[10px] font-bold border transition-colors ${
+                            isSelected
+                              ? 'bg-[#171A16] text-[#D7FF3F] border-[#171A16]'
+                              : eligible
+                                ? 'bg-[#F3F9E1] text-[#111310] border-[#8BBE43] hover:bg-[#D7FF3F] cursor-pointer'
+                                : 'bg-[#F3F4F0] text-[#9EA397] border-[#E4E6DE] opacity-65 cursor-not-allowed'
+                          }`}
+                        >
+                          {p.vipOnly ? `👑 ${p.code}` : p.code}
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
               </div>

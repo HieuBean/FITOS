@@ -35,8 +35,11 @@ public class PaymentController {
     }
 
     @PostMapping("/callback")
-    @Operation(summary = "Webhook từ cổng thanh toán — idempotent theo transactionRef + status")
-    public ResponseEntity<PaymentResponse> callback(@Valid @RequestBody PaymentCallbackRequest req) {
+    @Operation(summary = "Webhook từ cổng thanh toán — xác thực chữ ký HMAC-SHA256 & idempotent")
+    public ResponseEntity<PaymentResponse> callback(
+            @RequestHeader(value = "X-Webhook-Signature", required = false) String signature,
+            @Valid @RequestBody PaymentCallbackRequest req) {
+        paymentService.verifyWebhookSignature(req, signature);
         return ResponseEntity.ok(paymentService.callback(req));
     }
 

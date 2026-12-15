@@ -223,6 +223,7 @@ export interface RetailOrderDto {
   id: number;
   orderReference: string;
   orderType: string;
+  salesChannel?: 'ONLINE' | 'POS' | string;
   status: string;
   customerId: number;
   customerName?: string | null;
@@ -502,6 +503,13 @@ export async function previewPricing(payload: {
   totalQuantity?: number;
   discountCode?: string | null;
   manualDiscountAmount?: number | null;
+  items?: {
+    productId?: number | null;
+    categoryId?: number | null;
+    planId?: number | null;
+    quantity: number;
+    unitPrice: number;
+  }[];
 }): Promise<PricingPreviewDto> {
   const res = await api.post('/promotions/preview', payload);
   return res.data;
@@ -576,7 +584,7 @@ export async function payRetailOrder(
 export async function confirmRetailOrder(
   orderId: number,
   payload: {
-    employeeName: string;
+    employeeName?: string;
     employeeId?: number;
     paymentMethod?: string;
     cashReceived?: number;

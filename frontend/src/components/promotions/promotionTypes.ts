@@ -736,6 +736,7 @@ export function campaignToSavePayload(campaign: PromotionCampaign): Record<strin
 
   let promoType: PromotionDto['promoType'] = 'PERCENT';
   let discountValue = 10;
+  let stepAmount: number | null = null;
   let minOrderAmount = 0;
   let maxDiscountAmount: number | null = null;
   let autoApply = false;
@@ -751,10 +752,18 @@ export function campaignToSavePayload(campaign: PromotionCampaign): Record<strin
     maxDiscountAmount = campaign.productMaxDiscount ?? null;
     autoApply = true;
   } else if (campaign.kind === 'ORDER_TOTAL') {
-    const firstTier = campaign.orderTiers[0];
-    promoType = 'TIERED';
-    discountValue = Math.max(0.01, firstTier?.discountAmount ?? 50000);
-    minOrderAmount = Math.max(0, firstTier?.minAmount ?? 0);
+    if (campaign.backendPromoType === 'STEP_AMOUNT' && campaign.stepAmount && campaign.stepDiscountValue) {
+      promoType = 'STEP_AMOUNT';
+      stepAmount = campaign.stepAmount;
+      discountValue = Math.max(0.01, campaign.stepDiscountValue);
+      minOrderAmount = campaign.stepAmount;
+      maxDiscountAmount = campaign.voucherMaxDiscount ?? campaign.productMaxDiscount ?? 500000;
+    } else {
+      const firstTier = campaign.orderTiers[0];
+      promoType = 'TIERED';
+      discountValue = Math.max(0.01, firstTier?.discountAmount ?? 50000);
+      minOrderAmount = Math.max(0, firstTier?.minAmount ?? 0);
+    }
     autoApply = true;
   } else {
     promoType = campaign.voucherDiscountMode === 'FIXED' ? 'FIXED' : 'PERCENT';
@@ -771,7 +780,7 @@ export function campaignToSavePayload(campaign: PromotionCampaign): Record<strin
     promoType,
     campaignKind: campaign.kind,
     discountValue,
-    stepAmount: null,
+    stepAmount,
     minOrderAmount,
     minQuantity: 1,
     maxDiscountAmount,

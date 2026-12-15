@@ -20,6 +20,10 @@ public class PtSession {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "studio_id", nullable = false)
+    @Builder.Default
+    private Long studioId = 1L;
+
     @Column(name = "trainer_id", nullable = false)
     private Long trainerId;
 

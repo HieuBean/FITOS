@@ -32,6 +32,12 @@ public class JwtTokenProvider {
     @Value("${jwt.secret:fitos_jwt_secret_key_very_secure_for_production_and_dev_2026_at_least_32_bytes_long}")
     private String jwtSecret;
 
+    @Value("${jwt.access-expiration-ms:3600000}")
+    private long accessExpirationMs = 3_600_000L;
+
+    @Value("${jwt.refresh-expiration-ms:604800000}")
+    private long refreshExpirationMs = 604_800_000L;
+
     private SecretKey key;
 
     // In-memory token blacklist for Task #19 (Logout)
@@ -72,6 +78,7 @@ public class JwtTokenProvider {
                 .claim("type", "ACCESS")
                 .id(UUID.randomUUID().toString())
                 .issuedAt(now)
+                .expiration(new Date(now.getTime() + accessExpirationMs))
                 .signWith(key)
                 .compact();
     }
@@ -86,6 +93,7 @@ public class JwtTokenProvider {
                 .claim("studioId", userPrincipal.getStudioId())
                 .id(UUID.randomUUID().toString())
                 .issuedAt(now)
+                .expiration(new Date(now.getTime() + refreshExpirationMs))
                 .signWith(key)
                 .compact();
     }

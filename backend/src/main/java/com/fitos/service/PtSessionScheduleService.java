@@ -103,6 +103,7 @@ public class PtSessionScheduleService {
             throw new BadRequestException("Huấn luyện viên đã có lịch trong khung giờ này");
         }
         PtSession session = PtSession.builder()
+                .studioId(studioId)
                 .trainerId(req.trainerId())
                 .customerId(req.customerId())
                 .ptPackageId(req.ptPackageId())
@@ -119,7 +120,7 @@ public class PtSessionScheduleService {
     @Transactional
     public PtSessionResponse reschedule(Long id, PtSessionRequest req) {
         Long studioId = StudioContext.currentStudioId();
-        PtSession session = ptSessionRepository.findById(id)
+        PtSession session = ptSessionRepository.findByIdAndStudioId(id, studioId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy buổi PT: " + id));
         if (!List.of("SCHEDULED", "IN_PROGRESS").contains(session.getStatus())) {
             throw new BadRequestException("Không dời được buổi PT ở trạng thái " + session.getStatus());
@@ -143,7 +144,7 @@ public class PtSessionScheduleService {
     @Transactional
     public PtSessionResponse cancel(Long id) {
         Long studioId = StudioContext.currentStudioId();
-        PtSession session = ptSessionRepository.findById(id)
+        PtSession session = ptSessionRepository.findByIdAndStudioId(id, studioId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy buổi PT: " + id));
         if ("COMPLETED".equals(session.getStatus())) {
             throw new BadRequestException("Không huỷ được buổi PT đã hoàn thành");
@@ -159,7 +160,7 @@ public class PtSessionScheduleService {
         Long studioId = StudioContext.currentStudioId();
         ptSessionService.completePtSession(id, completionRef);
         if (trainingNotes != null && !trainingNotes.isBlank()) {
-            ptSessionRepository.findById(id).ifPresent(session -> {
+            ptSessionRepository.findByIdAndStudioId(id, studioId).ifPresent(session -> {
                 session.setTrainingNotes(trainingNotes);
                 ptSessionRepository.save(session);
             });

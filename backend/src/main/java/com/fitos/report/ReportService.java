@@ -1,6 +1,7 @@
 package com.fitos.report;
 
 import com.fitos.report.dto.ReportDtos.*;
+import com.fitos.security.StudioContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataAccessException;
@@ -24,6 +25,7 @@ public class ReportService {
     private final JdbcTemplate jdbc;
 
     public SalesReportResponse getSalesReport(LocalDate from, LocalDate to) {
+        Long studioId = StudioContext.currentStudioId();
         LocalDate startDate = from != null ? from : LocalDate.now().minusDays(30);
         LocalDate endDate = to != null ? to : LocalDate.now();
 
@@ -31,14 +33,18 @@ public class ReportService {
         long totalOrders = 0;
 
         String sqlTotals = """
-                SELECT COALESCE(SUM(total_amount), 0) AS total_rev, COUNT(*) AS count
+                SELECT COALESCE(SUM(CASE WHEN status = 'PAID' AND order_type <> 'RETAIL_RETURN' THEN total_amount
+                                         WHEN status = 'REFUNDED' AND order_type = 'RETAIL_RETURN' THEN -total_amount
+                                         ELSE 0 END), 0) AS total_rev,
+                       COUNT(*) FILTER (WHERE status = 'PAID' AND order_type <> 'RETAIL_RETURN') AS count
                 FROM orders
-                WHERE status = 'PAID'
-                  AND paid_at >= ?::date AND paid_at < (?::date + INTERVAL '1 day')
+                WHERE studio_id = ?
+                  AND ((status = 'PAID' AND order_type <> 'RETAIL_RETURN' AND COALESCE(paid_at, created_at) >= ?::date AND COALESCE(paid_at, created_at) < (?::date + INTERVAL '1 day'))
+                    OR (status = 'REFUNDED' AND order_type = 'RETAIL_RETURN' AND created_at >= ?::date AND created_at < (?::date + INTERVAL '1 day')))
                 """;
 
         try {
-            var row = jdbc.queryForMap(sqlTotals, startDate, endDate);
+            var row = jdbc.queryForMap(sqlTotals, studioId, startDate, endDate, startDate, endDate);
             Object revObj = row.get("total_rev");
             if (revObj instanceof BigDecimal bd) {
                 totalRevenue = bd;
@@ -58,11 +64,14 @@ public class ReportService {
                 : BigDecimal.ZERO;
 
         String sqlTimeline = """
-                SELECT TO_CHAR(paid_at, 'YYYY-MM-DD') AS day, COALESCE(SUM(total_amount), 0) AS amount, COUNT(*) AS cnt
+                SELECT TO_CHAR(COALESCE(paid_at, created_at), 'YYYY-MM-DD') AS day,
+                       COALESCE(SUM(CASE WHEN order_type = 'RETAIL_RETURN' THEN -total_amount ELSE total_amount END), 0) AS amount,
+                       COUNT(*) FILTER (WHERE order_type <> 'RETAIL_RETURN') AS cnt
                 FROM orders
-                WHERE status = 'PAID'
-                  AND paid_at >= ?::date AND paid_at < (?::date + INTERVAL '1 day')
-                GROUP BY TO_CHAR(paid_at, 'YYYY-MM-DD')
+                WHERE studio_id = ?
+                  AND ((status = 'PAID' AND order_type <> 'RETAIL_RETURN' AND COALESCE(paid_at, created_at) >= ?::date AND COALESCE(paid_at, created_at) < (?::date + INTERVAL '1 day'))
+                    OR (status = 'REFUNDED' AND order_type = 'RETAIL_RETURN' AND created_at >= ?::date AND created_at < (?::date + INTERVAL '1 day')))
+                GROUP BY TO_CHAR(COALESCE(paid_at, created_at), 'YYYY-MM-DD')
                 ORDER BY day ASC
                 """;
 
@@ -72,28 +81,31 @@ public class ReportService {
                     rs.getString("day"),
                     rs.getBigDecimal("amount"),
                     rs.getLong("cnt")
-            ), startDate, endDate);
+            ), studioId, startDate, endDate, startDate, endDate);
         } catch (DataAccessException e) {
             log.warn("Error reading daily sales: {}", e.getMessage());
         }
 
         String sqlBreakdown = """
-                SELECT oi.plan_name, COUNT(*) AS cnt, SUM(oi.line_total) AS total
+                SELECT oi.item_name, COUNT(*) AS cnt, SUM(oi.total_price) AS total
                 FROM order_items oi
-                JOIN orders o ON o.id = oi.order_id
-                WHERE o.status = 'PAID'
-                  AND o.paid_at >= ?::date AND o.paid_at < (?::date + INTERVAL '1 day')
-                GROUP BY oi.plan_name
+                JOIN orders o ON o.id = oi.order_id AND o.studio_id = oi.studio_id
+                WHERE o.studio_id = ?
+                  AND o.status = 'PAID'
+                  AND o.order_type <> 'RETAIL_RETURN'
+                  AND COALESCE(o.paid_at, o.created_at) >= ?::date
+                  AND COALESCE(o.paid_at, o.created_at) < (?::date + INTERVAL '1 day')
+                GROUP BY oi.item_name
                 ORDER BY total DESC
                 """;
 
         List<PlanSalesBreakdown> breakdown = new ArrayList<>();
         try {
             breakdown = jdbc.query(sqlBreakdown, (rs, i) -> new PlanSalesBreakdown(
-                    rs.getString("plan_name"),
+                    rs.getString("item_name"),
                     rs.getLong("cnt"),
                     rs.getBigDecimal("total")
-            ), startDate, endDate);
+            ), studioId, startDate, endDate);
         } catch (DataAccessException e) {
             log.warn("Error reading plan breakdown: {}", e.getMessage());
         }
@@ -102,7 +114,8 @@ public class ReportService {
     }
 
     public MembershipReportResponse getMembershipsReport() {
-        String sql = "SELECT status, COUNT(*) AS cnt FROM memberships GROUP BY status";
+        Long studioId = StudioContext.currentStudioId();
+        String sql = "SELECT status, COUNT(*) AS cnt FROM memberships WHERE studio_id = ? GROUP BY status";
         List<MembershipStatusCount> counts = new ArrayList<>();
         long active = 0, paused = 0, expired = 0, total = 0;
 
@@ -110,7 +123,7 @@ public class ReportService {
             counts = jdbc.query(sql, (rs, i) -> new MembershipStatusCount(
                     rs.getString("status"),
                     rs.getLong("cnt")
-            ));
+            ), studioId);
             for (MembershipStatusCount c : counts) {
                 total += c.count();
                 if ("ACTIVE".equalsIgnoreCase(c.status())) active = c.count();
@@ -126,11 +139,13 @@ public class ReportService {
     }
 
     public ClassesReportResponse getClassesReport() {
+        Long studioId = StudioContext.currentStudioId();
         String sql = """
                 SELECT c.name, COUNT(cs.id) AS sessions_cnt, COALESCE(SUM(cs.booked_count), 0) AS bookings_cnt,
                        COALESCE(AVG(NULLIF(cs.capacity, 0)), 20) AS avg_cap
                 FROM classes c
-                LEFT JOIN class_sessions cs ON cs.class_id = c.id
+                LEFT JOIN class_sessions cs ON cs.class_id = c.id AND cs.studio_id = c.studio_id
+                WHERE c.studio_id = ?
                 GROUP BY c.id, c.name
                 ORDER BY bookings_cnt DESC
                 """;
@@ -151,7 +166,7 @@ public class ReportService {
                         bookings,
                         Math.round(occ * 10.0) / 10.0
                 );
-            });
+            }, studioId);
 
             for (ClassUtilization u : topClasses) {
                 totalSessions += u.totalSessions();

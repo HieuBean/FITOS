@@ -6,6 +6,7 @@ import Link from 'next/link';
 import api from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import Footer from '@/components/Footer';
+import OrderDiscountSummary from '@/components/customer/OrderDiscountSummary';
 import {
   CustomerAiCoachPanel,
   CustomerBookPanel,
@@ -295,12 +296,30 @@ export default function CustomerStorefrontPage() {
   }, []);
 
   // Khi khách hàng đăng nhập/đăng xuất, đồng bộ lại thông tin VIP và tóm tắt buổi tập
+  const hadLoggedUserRef = useRef(false);
   useEffect(() => {
     if (!user) {
       setLoggedUserRole(null);
       setMemberQuickStats(null);
+      if (hadLoggedUserRef.current) {
+        hadLoggedUserRef.current = false;
+        setVipInfo(null);
+        setCustomerName('');
+        setCustomerPhone('');
+        setCustomerEmail('');
+        setVipLookupPhone('');
+        setRecentOrders([]);
+        try {
+          localStorage.removeItem(PHONE_STORAGE_KEY);
+          localStorage.removeItem(ORDERS_STORAGE_KEY);
+        } catch {
+          // ignore
+        }
+        fetchCatalog(true);
+      }
       return;
     }
+    hadLoggedUserRef.current = true;
     setLoggedUserRole(user.role || null);
     setCustomerName((prev) => prev || user.fullName || '');
     if (user.phone) {
@@ -337,9 +356,10 @@ export default function CustomerStorefrontPage() {
   // Đồng bộ lịch sử đơn hàng & trạng thái Nhân viên xác nhận mới nhất từ Server
   const refreshCustomerOrderHistory = useCallback(
     async (phoneOverride?: string, currentList?: RetailOrderDto[]) => {
+      const explicitPhoneLookup = phoneOverride !== undefined;
       const targetPhone = (phoneOverride ?? customerPhone).trim();
       const sourceList = currentList ?? recentOrders;
-      const refs = sourceList.map((o) => o.orderReference).filter(Boolean);
+      const refs = explicitPhoneLookup ? [] : sourceList.map((o) => o.orderReference).filter(Boolean);
       if (!user && !targetPhone && refs.length === 0) return;
 
       setHistoryLoading(true);
@@ -348,7 +368,7 @@ export default function CustomerStorefrontPage() {
           phone: targetPhone || undefined,
           refs,
         });
-        if (fresh.length > 0) {
+        if (explicitPhoneLookup || fresh.length > 0) {
           setRecentOrders(fresh);
           try {
             localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(fresh.slice(0, 15)));
@@ -2927,30 +2947,13 @@ export default function CustomerStorefrontPage() {
                 ))}
               </div>
 
-              <div className="bg-[#F5F5F0] border border-[#DADCD3] rounded-xl p-3.5 space-y-1.5">
-                <div className="flex justify-between">
-                  <span className="text-[#5E625A]">Giá trước giảm:</span>
-                  <span
-                    className={
-                      Number(completedOrder.discountAmount) > 0
-                        ? 'line-through text-[#8A8E85]'
-                        : 'font-bold text-[#111310]'
-                    }
-                  >
-                    {fmtVnd(completedOrder.subtotalAmount)}
-                  </span>
-                </div>
-                {Number(completedOrder.discountAmount) > 0 && (
-                  <div className="flex justify-between text-[#526B00] font-bold">
-                    <span>Tổng khuyến mãi ({completedOrder.discountReason || completedOrder.discountCode || 'KM'}):</span>
-                    <span>−{fmtVnd(completedOrder.discountAmount)}</span>
-                  </div>
-                )}
-                <div className="flex justify-between text-base font-black text-[#111310] pt-1.5 border-t border-[#DADCD3]">
-                  <span>Giá sau giảm (Tổng đơn):</span>
-                  <span>{fmtVnd(completedOrder.totalAmount)}</span>
-                </div>
-              </div>
+              <OrderDiscountSummary
+                subtotalAmount={Number(completedOrder.subtotalAmount)}
+                discountAmount={Number(completedOrder.discountAmount)}
+                totalAmount={Number(completedOrder.totalAmount)}
+                discountReason={completedOrder.discountReason}
+                discountCode={completedOrder.discountCode}
+              />
 
               <div className="flex flex-col sm:flex-row gap-2.5">
                 <button

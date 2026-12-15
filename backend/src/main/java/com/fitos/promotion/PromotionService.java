@@ -81,6 +81,15 @@ public class PromotionService {
         return map;
     }
 
+    @Transactional
+    public void releaseUsedCount(Long studioId, Long promotionId) {
+        if (studioId == null || promotionId == null) return;
+        jdbc.update(
+                "UPDATE promotions SET used_count = GREATEST(used_count - 1, 0), updated_at = now() " +
+                        "WHERE id = ? AND studio_id = ?",
+                promotionId, studioId);
+    }
+
     @Transactional(readOnly = true)
     public VipStatus getCustomerVipStatus(Long studioId, Long customerId) {
         if (customerId == null) {
@@ -443,6 +452,17 @@ public class PromotionService {
             if (bestOrderAuto != null && !allowsStacking(chosenVoucher, "withOrderPromo", true)) {
                 throw new BadRequestException("Mã " + requestedCode + " không hỗ trợ cộng dồn với khuyến mãi tổng đơn");
             }
+            if (bestProductAuto != null && !allowsStacking(bestProductAuto, "withOtherVoucher", true)) {
+                throw new BadRequestException("Khuyến mãi sản phẩm " + bestProductAuto.code() + " không cho phép dùng kèm mã voucher");
+            }
+            if (bestOrderAuto != null && !allowsStacking(bestOrderAuto, "withOtherVoucher", true)) {
+                throw new BadRequestException("Khuyến mãi tổng đơn " + bestOrderAuto.code() + " không cho phép dùng kèm mã voucher");
+            }
+            if (chosenVoucher.autoApply()
+                    && (("ORDER_TOTAL".equals(chosenVoucher.campaignKind()) && bestOrderAuto != null)
+                        || ("PRODUCT".equals(chosenVoucher.campaignKind()) && bestProductAuto != null))) {
+                throw new BadRequestException("Mã " + requestedCode + " là khuyến mãi tự động và không thể áp trùng loại với ưu đãi tự động hiện tại");
+            }
 
             BigDecimal rawVoucher = "PRODUCT".equals(chosenVoucher.campaignKind())
                     ? computeProductPromoAmount(chosenVoucher, items)
@@ -493,7 +513,13 @@ public class PromotionService {
 
         if (consume) {
             for (Long pid : new LinkedHashSet<>(appliedPromoIds)) {
-                jdbc.update("UPDATE promotions SET used_count = used_count + 1, updated_at = now() WHERE id = ?", pid);
+                int updated = jdbc.update(
+                        "UPDATE promotions SET used_count = used_count + 1, updated_at = now() " +
+                                "WHERE id = ? AND studio_id = ? AND (usage_limit IS NULL OR used_count < usage_limit)",
+                        pid, studioId);
+                if (updated == 0) {
+                    throw new BadRequestException("Khuyến mãi đã hết lượt sử dụng, vui lòng tải lại giỏ hàng.");
+                }
             }
         }
 

@@ -15,6 +15,8 @@ public interface PtSessionRepository extends JpaRepository<PtSession, Long> {
 
     Optional<PtSession> findByCompletionRef(String completionRef);
 
+    Optional<PtSession> findByIdAndStudioId(Long id, Long studioId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from PtSession s where s.id = :id")
     Optional<PtSession> findByIdWithLock(@Param("id") Long id);

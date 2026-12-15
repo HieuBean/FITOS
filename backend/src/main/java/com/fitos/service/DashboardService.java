@@ -33,7 +33,9 @@ public class DashboardService {
         long classesToday = number("SELECT COUNT(*) FROM class_sessions WHERE studio_id = :studioId AND session_date = CURRENT_DATE AND status <> 'CANCELLED'", studioId);
         long bookedToday = number("SELECT COALESCE(SUM(booked_count), 0) FROM class_sessions WHERE studio_id = :studioId AND session_date = CURRENT_DATE AND status <> 'CANCELLED'", studioId);
         long capacityToday = number("SELECT COALESCE(SUM(capacity), 0) FROM class_sessions WHERE studio_id = :studioId AND session_date = CURRENT_DATE AND status <> 'CANCELLED'", studioId);
-        BigDecimal revenue = decimal("SELECT COALESCE(SUM(amount), 0) FROM payments WHERE studio_id = :studioId AND status = 'SUCCESS' AND paid_at >= DATE_TRUNC('month', CURRENT_DATE) AND paid_at < DATE_TRUNC('month', CURRENT_DATE) + INTERVAL '1 month'", studioId);
+        BigDecimal grossRevenue = decimal("SELECT COALESCE(SUM(amount), 0) FROM payments WHERE studio_id = :studioId AND status = 'SUCCESS' AND paid_at >= DATE_TRUNC('month', CURRENT_DATE) AND paid_at < DATE_TRUNC('month', CURRENT_DATE) + INTERVAL '1 month'", studioId);
+        BigDecimal returnsThisMonth = decimal("SELECT COALESCE(SUM(total_amount), 0) FROM orders WHERE studio_id = :studioId AND status = 'REFUNDED' AND order_type = 'RETAIL_RETURN' AND created_at >= DATE_TRUNC('month', CURRENT_DATE) AND created_at < DATE_TRUNC('month', CURRENT_DATE) + INTERVAL '1 month'", studioId);
+        BigDecimal revenue = grossRevenue.subtract(returnsThisMonth).max(BigDecimal.ZERO);
         double conversionRate = totalLeads > 0 ? Math.round(((double) convertedLeads / totalLeads) * 1000.0) / 10.0 : 0.0;
         double fillRate = capacityToday > 0 ? Math.round((bookedToday * 100.0 / capacityToday) * 10.0) / 10.0 : 0.0;
         return DashboardStatsResponse.builder()
@@ -63,10 +65,11 @@ public class DashboardService {
 
     @Transactional(readOnly = true)
     public RevenueChartResponse getRevenueChart() {
-        List<?> rows = query("SELECT to_char(month_start, 'YYYY-MM') AS month, COALESCE(SUM(p.amount), 0) AS amount " +
+        List<?> rows = query("SELECT to_char(month_start, 'YYYY-MM') AS month, " +
+                "GREATEST(0, COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.studio_id = :studioId AND p.status = 'SUCCESS' AND p.paid_at >= month_start AND p.paid_at < month_start + INTERVAL '1 month'), 0) " +
+                "- COALESCE((SELECT SUM(r.total_amount) FROM orders r WHERE r.studio_id = :studioId AND r.status = 'REFUNDED' AND r.order_type = 'RETAIL_RETURN' AND r.created_at >= month_start AND r.created_at < month_start + INTERVAL '1 month'), 0)) AS amount " +
                 "FROM generate_series(date_trunc('month', CURRENT_DATE) - INTERVAL '5 months', date_trunc('month', CURRENT_DATE), INTERVAL '1 month') AS months(month_start) " +
-                "LEFT JOIN payments p ON p.studio_id = :studioId AND p.status = 'SUCCESS' AND p.paid_at >= month_start AND p.paid_at < month_start + INTERVAL '1 month' " +
-                "GROUP BY month_start ORDER BY month_start", StudioContext.currentStudioId()).getResultList();
+                "ORDER BY month_start", StudioContext.currentStudioId()).getResultList();
         List<RevenueChartResponse.MonthlyData> data = new ArrayList<>();
         for (Object row : rows) {
             Object[] values = (Object[]) row;

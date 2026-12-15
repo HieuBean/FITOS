@@ -3,8 +3,11 @@ package com.fitos.service;
 import com.fitos.dto.PTDto;
 import com.fitos.exception.BusinessException;
 import com.fitos.exception.ResourceNotFoundException;
+import com.fitos.model.Customer;
 import com.fitos.model.PtPackage;
+import com.fitos.repository.CustomerRepository;
 import com.fitos.repository.PtPackageRepository;
+import com.fitos.security.StudioContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -19,9 +22,20 @@ import java.util.stream.Collectors;
 public class PTPackageService {
 
     private final PtPackageRepository ptPackageRepository;
+    private final CustomerRepository customerRepository;
+
+    public List<PTDto.PackageResponse> getPackagesForUser(Long userId) {
+        Long studioId = StudioContext.currentStudioId();
+        Customer customer = customerRepository.findByUserIdAndStudioId(userId, studioId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hồ sơ hội viên"));
+        return ptPackageRepository.findByCustomerIdAndStudioIdOrderByExpiresAtDesc(customer.getId(), studioId).stream()
+                .map(this::mapToPackageResponse)
+                .collect(Collectors.toList());
+    }
 
     public List<PTDto.PackageResponse> getCustomerPackages(Long customerId) {
-        return ptPackageRepository.findByCustomerId(customerId).stream()
+        Long studioId = StudioContext.currentStudioId();
+        return ptPackageRepository.findByCustomerIdAndStudioIdOrderByExpiresAtDesc(customerId, studioId).stream()
                 .map(this::mapToPackageResponse)
                 .collect(Collectors.toList());
     }
@@ -32,7 +46,8 @@ public class PTPackageService {
      */
     @Transactional
     public PTDto.PackageResponse useSession(Long packageId) {
-        PtPackage pkg = ptPackageRepository.findById(packageId)
+        Long studioId = StudioContext.currentStudioId();
+        PtPackage pkg = ptPackageRepository.findByIdAndStudioId(packageId, studioId)
                 .orElseThrow(() -> new ResourceNotFoundException("PT Package not found with id: " + packageId));
 
         if (!"ACTIVE".equalsIgnoreCase(pkg.getStatus())) {

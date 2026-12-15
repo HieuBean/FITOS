@@ -42,9 +42,13 @@ public class PtSessionService {
             }
         }
 
-        // 2. Tìm buổi tập
+        // 2. Tìm buổi tập & kiểm tra cô lập chi nhánh
+        Long currentStudioId = com.fitos.security.StudioContext.currentStudioId();
         PtSession session = ptSessionRepository.findByIdWithLock(sessionId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy buổi tập PT ID: " + sessionId));
+        if (session.getStudioId() != null && currentStudioId != null && !session.getStudioId().equals(currentStudioId)) {
+            throw new IllegalArgumentException("Không tìm thấy buổi tập PT ID: " + sessionId);
+        }
 
         // Nếu buổi tập đã hoàn thành với cùng completionRef
         if ("COMPLETED".equals(session.getStatus()) && completionRef != null && completionRef.equals(session.getCompletionRef())) {

@@ -90,7 +90,10 @@ public class MemberShopController {
         VipStatus vip = promotionService.getCustomerVipStatus(studioId, customer.getId());
 
         List<CategoryResponse> categories = productService.listCategories(false);
-        List<ProductResponse> products = productService.searchProducts(null, null, true, 0, 100).content();
+        List<ProductResponse> products = productService.searchProducts(null, null, true, 0, 100).content()
+                .stream()
+                .peek(p -> p.setCostPrice(null))
+                .toList();
         List<PlanResponse> plans = planService.list(false);
         List<PromotionResponse> promotions = promotionService.list(false);
 
@@ -160,7 +163,7 @@ public class MemberShopController {
                 .autoSettle(false)
                 .build();
 
-        RetailOrderResponse created = sanitizeForCustomer(retailOrderService.createOrder(orderReq));
+        RetailOrderResponse created = sanitizeForCustomer(retailOrderService.createCustomerOrder(orderReq));
         return new ResponseEntity<>(created, HttpStatus.CREATED);
     }
 

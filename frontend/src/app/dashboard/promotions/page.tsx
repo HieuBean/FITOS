@@ -167,6 +167,9 @@ function PromotionsWorkspace() {
       kind: submitted.kind,
       name: submitted.name,
       voucherCode: submitted.kind === 'VOUCHER' ? submitted.voucherCode : undefined,
+      backendPromoType: existing?.backendPromoType,
+      stepAmount: existing?.stepAmount ?? null,
+      stepDiscountValue: existing?.stepDiscountValue ?? null,
 
       productScope: submitted.productScope,
       categoryIds: submitted.productScope === 'CATEGORIES' ? submitted.categoryIds : [],

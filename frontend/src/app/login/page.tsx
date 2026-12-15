@@ -4,6 +4,7 @@ import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
+import { canAccessDashboardPath, portalHome } from '@/lib/portalAccess';
 import api from '@/lib/api';
 import PasswordInput from '@/components/PasswordInput';
 
@@ -66,7 +67,7 @@ function LoginForm() {
         return;
       }
 
-      if (user.role === 'ADMIN') {
+      if (user.role === 'ADMIN' || user.role === 'PLATFORM_ADMIN') {
         router.replace('/dashboard/users');
       } else if (user.role === 'MEMBER') {
         // Khách hàng / Hội viên sử dụng toàn bộ tính năng ngay trên Trang Khách Hàng (/)
@@ -75,25 +76,10 @@ function LoginForm() {
         } else {
           router.push('/');
         }
-      } else if (user.role === 'RECEPTIONIST') {
-        if (redirectUrl && redirectUrl.startsWith('/dashboard')) {
-          router.push(redirectUrl);
-        } else {
-          router.push('/dashboard/leads');
-        }
-      } else if (user.role === 'TRAINER') {
-        if (
-          redirectUrl &&
-          (redirectUrl.startsWith('/dashboard/trainer') ||
-            redirectUrl.startsWith('/dashboard/workout') ||
-            redirectUrl.startsWith('/dashboard/schedule'))
-        ) {
-          router.push(redirectUrl);
-        } else {
-          router.push('/dashboard/trainer');
-        }
+      } else if (redirectUrl && redirectUrl.startsWith('/dashboard') && canAccessDashboardPath(user.role, redirectUrl)) {
+        router.push(redirectUrl);
       } else {
-        router.push(redirectUrl && redirectUrl.startsWith('/dashboard') ? redirectUrl : '/dashboard');
+        router.push(portalHome(user.role));
       }
     } catch (err: any) {
       console.error('Login error', err);

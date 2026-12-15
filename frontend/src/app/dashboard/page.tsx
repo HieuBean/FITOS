@@ -228,22 +228,42 @@ export default function DashboardPage() {
                   </div>
                 </div>
 
-                <div className="h-56 flex items-end justify-between gap-3 pt-6 pb-2 px-2 border-b border-[#DADCD3]">
+                <div className="h-60 flex items-end justify-between gap-2 pt-8 pb-2 px-1 border-b border-[#DADCD3]">
                   {revenueData.map((item) => {
-                    const actualHeight = Math.round((item.revenue / maxBarValue) * 100);
+                    const actualHeight =
+                      item.revenue > 0
+                        ? Math.max(4, Math.round((item.revenue / maxBarValue) * 82))
+                        : 2;
+                    const compactVnd =
+                      item.revenue >= 1_000_000_000
+                        ? `${(item.revenue / 1_000_000_000).toFixed(1).replace('.', ',')}tỷ`
+                        : item.revenue >= 1_000_000
+                          ? `${(item.revenue / 1_000_000).toFixed(1).replace('.', ',')}tr`
+                          : item.revenue >= 1_000
+                            ? `${Math.round(item.revenue / 1_000)}k`
+                            : '0';
+                    const fullVnd = Math.round(item.revenue).toLocaleString('vi-VN');
                     return (
-                      <div key={item.month} className="flex-1 flex flex-col items-center h-full justify-end group">
-                        <div className="w-full flex items-end justify-center gap-1.5 h-full">
+                      <div key={item.month} className="flex-1 min-w-0 flex flex-col items-center h-full justify-end group">
+                        <div className="w-full flex flex-col items-center justify-end h-full">
+                          <span
+                            data-testid="revenue-bar-value"
+                            title={`${fullVnd} VND`}
+                            className="mb-1.5 font-mono text-[10px] xl:text-[11px] font-bold text-[#171A16] tabular-nums whitespace-nowrap leading-none"
+                          >
+                            <span className="hidden sm:inline">{fullVnd}</span>
+                            <span className="sm:hidden">{compactVnd}</span>
+                          </span>
                           <div
-                            className="w-5 bg-[#171A16] rounded-t-md transition-all duration-300 relative group-hover:bg-black"
+                            className="w-6 bg-[#171A16] rounded-t-md transition-all duration-300 relative group-hover:bg-[#526B00]"
                             style={{ height: `${actualHeight}%` }}
                           >
-                            <div className="absolute -top-7 left-1/2 -translate-x-1/2 bg-[#171A16] text-[#D7FF3F] text-[10px] font-mono font-bold px-1.5 py-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-10">
-                              {item.revenue.toLocaleString()} VND
+                            <div className="absolute -top-9 left-1/2 -translate-x-1/2 bg-[#171A16] text-[#D7FF3F] text-[10px] font-mono font-bold px-2 py-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-10 shadow-sm">
+                              {fullVnd} VND
                             </div>
                           </div>
                         </div>
-                        <span className="text-xs font-bold text-[#5E625A] mt-2">{item.month}</span>
+                        <span className="text-xs font-bold text-[#5E625A] mt-2 whitespace-nowrap">{item.month}</span>
                       </div>
                     );
                   })}

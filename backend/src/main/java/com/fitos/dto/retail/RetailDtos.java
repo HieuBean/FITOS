@@ -213,8 +213,7 @@ public final class RetailDtos {
     @AllArgsConstructor
     @Builder
     public static class ConfirmOrderRequest {
-        @NotBlank(message = "Bắt buộc nhập họ tên nhân viên xác nhận đơn hàng")
-        @Size(min = 2, max = 120, message = "Họ tên nhân viên từ 2 đến 120 ký tự")
+        @Size(max = 120, message = "Họ tên nhân viên tối đa 120 ký tự")
         private String employeeName;
         private Long employeeId;
         @Pattern(regexp = "CASH|CARD|BANK_TRANSFER|VNPAY|MOMO|OTHER",
@@ -292,6 +291,7 @@ public final class RetailDtos {
         private Long id;
         private String orderReference;
         private String orderType;
+        private String salesChannel;
         private String status;
         private Long customerId;
         private String customerName;

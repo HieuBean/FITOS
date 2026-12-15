@@ -81,7 +81,8 @@ public class PtSessionIdempotencyTest {
         // ==========================================
         // 1. GỌI LẦN THỨ NHẤT (FIRST INVOCATION)
         // ==========================================
-        PtSession firstCall = ptSessionService.completePtSession(sessionId, TEST_COMPLETION_REF);
+        PtSession firstCall = com.fitos.security.StudioContext.callWithStudio(
+                1L, () -> ptSessionService.completePtSession(sessionId, TEST_COMPLETION_REF));
 
         assertNotNull(firstCall);
         assertEquals("COMPLETED", firstCall.getStatus());
@@ -91,7 +92,8 @@ public class PtSessionIdempotencyTest {
         // ==========================================
         // 2. GỌI LẦN THỨ HAI (IDEMPOTENT RETRY)
         // ==========================================
-        PtSession secondCall = ptSessionService.completePtSession(sessionId, TEST_COMPLETION_REF);
+        PtSession secondCall = com.fitos.security.StudioContext.callWithStudio(
+                1L, () -> ptSessionService.completePtSession(sessionId, TEST_COMPLETION_REF));
 
         assertNotNull(secondCall);
         assertEquals("COMPLETED", secondCall.getStatus());

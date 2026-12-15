@@ -42,7 +42,9 @@ public class JwtTokenProviderTest {
         assertTrue(tokenProvider.validateToken(token));
         assertEquals(100L, tokenProvider.getUserIdFromToken(token));
         assertEquals("ACCESS", tokenProvider.getTokenType(token));
-        assertNull(Jwts.parser().verifyWith(Keys.hmacShaKeyFor("super_secret_jwt_key_that_is_at_least_32_bytes_long_for_tests!".getBytes(StandardCharsets.UTF_8))).build().parseSignedClaims(token).getPayload().getExpiration());
+        java.util.Date accessExp = Jwts.parser().verifyWith(Keys.hmacShaKeyFor("super_secret_jwt_key_that_is_at_least_32_bytes_long_for_tests!".getBytes(StandardCharsets.UTF_8))).build().parseSignedClaims(token).getPayload().getExpiration();
+        assertNotNull(accessExp);
+        assertTrue(accessExp.after(new java.util.Date()));
         assertNotEquals(token, tokenProvider.generateAccessToken(principal));
     }
 
@@ -80,6 +82,8 @@ public class JwtTokenProviderTest {
         assertNotNull(refreshToken);
         assertTrue(tokenProvider.validateToken(refreshToken));
         assertEquals("REFRESH", tokenProvider.getTokenType(refreshToken));
-        assertNull(Jwts.parser().verifyWith(Keys.hmacShaKeyFor("super_secret_jwt_key_that_is_at_least_32_bytes_long_for_tests!".getBytes(StandardCharsets.UTF_8))).build().parseSignedClaims(refreshToken).getPayload().getExpiration());
+        java.util.Date refreshExp = Jwts.parser().verifyWith(Keys.hmacShaKeyFor("super_secret_jwt_key_that_is_at_least_32_bytes_long_for_tests!".getBytes(StandardCharsets.UTF_8))).build().parseSignedClaims(refreshToken).getPayload().getExpiration();
+        assertNotNull(refreshExp);
+        assertTrue(refreshExp.after(new java.util.Date()));
     }
 }

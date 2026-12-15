@@ -312,67 +312,33 @@ export async function getRecentWorkoutSessions(customerId = 1): Promise<WorkoutS
 }
 
 export async function startWorkoutSession(customerId = 1, workoutPlanId?: number): Promise<WorkoutSession> {
-  try {
-    const res = await fetch(`${API_BASE}/workout-sessions`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ customerId, workoutPlanId, notes: 'Buổi tập tại phòng gym' }),
-    });
-    if (!res.ok) throw new Error('Failed to start session');
-    return await res.json();
-  } catch {
-    return {
-      id: Date.now(),
-      customerId,
-      workoutPlanId,
-      startedAt: new Date().toISOString(),
-      status: 'IN_PROGRESS',
-    };
-  }
+  const res = await api.post('/workout-sessions', {
+    customerId,
+    workoutPlanId,
+    notes: 'Buổi tập tại phòng gym',
+  });
+  return res.data;
 }
 
 export async function logWorkoutSet(sessionId: number, exerciseId: number, setNumber: number, repsActual: number, weightKg?: number, rpe?: number): Promise<any> {
-  try {
-    const res = await fetch(`${API_BASE}/workout-logs`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        workoutSessionId: sessionId,
-        exerciseId,
-        setNumber,
-        repsActual,
-        weightKg,
-        rpe,
-        notes: 'Log từ app',
-      }),
-    });
-    if (!res.ok) throw new Error('Failed to log set');
-    return await res.json();
-  } catch {
-    return { id: Date.now(), workoutSessionId: sessionId, exerciseId, setNumber, repsActual, weightKg, rpe };
-  }
+  const res = await api.post('/workout-logs', {
+    workoutSessionId: sessionId,
+    exerciseId,
+    setNumber,
+    repsActual,
+    weightKg,
+    rpe,
+    notes: 'Log từ app',
+  });
+  return res.data;
 }
 
 export async function completeWorkoutSession(sessionId: number, caloriesBurned = 350, notes = 'Hoàn thành buổi tập xuất sắc'): Promise<WorkoutSession> {
-  try {
-    const res = await fetch(`${API_BASE}/workout-sessions/${sessionId}/complete`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ caloriesBurned, notes }),
-    });
-    if (!res.ok) throw new Error('Failed to complete session');
-    return await res.json();
-  } catch {
-    return {
-      id: sessionId,
-      customerId: 1,
-      startedAt: new Date(Date.now() - 3600000).toISOString(),
-      completedAt: new Date().toISOString(),
-      status: 'COMPLETED',
-      caloriesBurned,
-      notes,
-    };
-  }
+  const res = await api.patch(`/workout-sessions/${sessionId}/complete`, {
+    caloriesBurned,
+    notes,
+  });
+  return res.data;
 }
 
 export async function saveWorkoutLog(payload: WorkoutLogPayload) {
