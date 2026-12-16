@@ -463,11 +463,16 @@ export function CustomerWorkoutPanel({
   const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!user) {
+      setExercises([]);
+      setSelectedExercise(null);
+      return;
+    }
     getExercises().then((list) => {
       setExercises(list);
       if (list.length > 0) setSelectedExercise(list[0]);
     });
-  }, []);
+  }, [user]);
 
   useEffect(() => {
     if (!sessionActive) return;
@@ -495,6 +500,8 @@ export function CustomerWorkoutPanel({
       setSecondsElapsed(0);
       setLoggedSets([]);
       showToast('🔥 Buổi tập đã bắt đầu! Chúc bạn bứt phá kỷ lục!');
+    } catch (err: any) {
+      showToast(`❌ ${err?.response?.data?.message || 'Không thể bắt đầu buổi tập. Vui lòng thử lại.'}`);
     } finally {
       setLoading(false);
     }
@@ -502,6 +509,10 @@ export function CustomerWorkoutPanel({
 
   const handleLogSet = async () => {
     if (!selectedExercise) return;
+    if (user && !sessionId) {
+      showToast('⚠️ Vui lòng bấm "Bắt đầu buổi tập mới" trước khi ghi nhận hiệp tập.');
+      return;
+    }
     setLoading(true);
     const currentSessionId = sessionId || Date.now();
     try {
@@ -522,6 +533,8 @@ export function CustomerWorkoutPanel({
       setLoggedSets((prev) => [newLogItem, ...prev]);
       setSetNumber((prev) => prev + 1);
       showToast(`✅ Đã ghi Set #${setNumber}: ${selectedExercise.name} (${weightKg}kg × ${reps} reps)`);
+    } catch (err: any) {
+      showToast(`❌ ${err?.response?.data?.message || 'Không thể ghi nhận hiệp tập. Vui lòng thử lại.'}`);
     } finally {
       setLoading(false);
     }
@@ -537,6 +550,8 @@ export function CustomerWorkoutPanel({
       }
       setSessionActive(false);
       showToast(`🏆 Đã hoàn thành buổi tập trong ${formatTime(secondsElapsed)} (~${burnedEst} kcal)!`);
+    } catch (err: any) {
+      showToast(`❌ ${err?.response?.data?.message || 'Không thể hoàn thành buổi tập. Vui lòng thử lại.'}`);
     } finally {
       setLoading(false);
     }
@@ -883,6 +898,8 @@ export function CustomerProgressPanel({
       setWeightInput('');
       setFatInput('');
       await loadData();
+    } catch (err: any) {
+      alert(err?.response?.data?.message || 'Không thể lưu chỉ số cơ thể. Vui lòng thử lại.');
     } finally {
       setSavingMetric(false);
     }

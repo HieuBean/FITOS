@@ -37,6 +37,7 @@ function PromotionsWorkspace() {
   const [viewMode, setViewMode] = useState<'list' | 'form'>('list');
   const [promotions, setPromotions] = useState<PromotionCampaign[]>([]);
   const [loading, setLoading] = useState(true);
+  const [submittingForm, setSubmittingForm] = useState(false);
   const [formState, setFormState] = useState<PromotionFormState>(createDefaultFormState);
   const [formSessionKey, setFormSessionKey] = useState(0);
   const [categories, setCategories] = useState<CategoryDto[]>([]);
@@ -139,6 +140,8 @@ function PromotionsWorkspace() {
   };
 
   const handleFormSubmit = async (submitted: PromotionFormState, mode: 'draft' | 'activate') => {
+    if (submittingForm) return;
+    setSubmittingForm(true);
     const categoryNameMap = new Map(categories.map((c) => [c.id, c.name]));
     const productNameMap = new Map(products.map((p) => [p.id, p.name]));
 
@@ -242,6 +245,8 @@ function PromotionsWorkspace() {
         err?.response?.data?.message || 'Không lưu được chương trình khuyến mãi. Vui lòng kiểm tra lại.',
         'error',
       );
+    } finally {
+      setSubmittingForm(false);
     }
   };
 
@@ -276,6 +281,7 @@ function PromotionsWorkspace() {
           initialForm={formState}
           categories={categories}
           products={products}
+          submitting={submittingForm}
           onBack={() => setViewMode('list')}
           onSubmit={handleFormSubmit}
         />

@@ -18,6 +18,7 @@ export default function RegisterPage() {
   const [studios, setStudios] = useState<Array<{ id: number; name: string }>>([]);
   const [studioId, setStudioId] = useState<number | undefined>();
   const [agreedToTerms, setAgreedToTerms] = useState(false);
+  const [legalModal, setLegalModal] = useState<'terms' | 'privacy' | null>(null);
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -223,13 +224,29 @@ export default function RegisterPage() {
               />
               <span className="text-xs text-[#5E625A] leading-relaxed">
                 Tôi đồng ý với{' '}
-                <a href="#" className="text-[#526B00] font-semibold hover:underline">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setLegalModal('terms');
+                  }}
+                  className="text-[#526B00] font-semibold hover:underline cursor-pointer"
+                >
                   Điều khoản dịch vụ
-                </a>{' '}
+                </button>{' '}
                 và{' '}
-                <a href="#" className="text-[#526B00] font-semibold hover:underline">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setLegalModal('privacy');
+                  }}
+                  className="text-[#526B00] font-semibold hover:underline cursor-pointer"
+                >
                   Chính sách quyền riêng tư
-                </a>.
+                </button>.
               </span>
             </label>
 
@@ -257,6 +274,58 @@ export default function RegisterPage() {
           </p>
         </div>
       </div>
+
+      {legalModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="legal-modal-title"
+        >
+          <div className="w-full max-w-lg rounded-2xl bg-white border border-[#DADCD3] p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-3 mb-3">
+              <h2 id="legal-modal-title" className="text-lg font-bold text-[#111310]">
+                {legalModal === 'terms' ? 'Điều khoản dịch vụ FITOS' : 'Chính sách quyền riêng tư FITOS'}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setLegalModal(null)}
+                className="text-[#5E625A] hover:text-[#111310] text-lg leading-none px-1 cursor-pointer"
+                aria-label="Đóng"
+              >
+                ×
+              </button>
+            </div>
+            <div className="text-xs text-[#5E625A] space-y-2.5 leading-relaxed max-h-[60vh] overflow-y-auto pr-1">
+              {legalModal === 'terms' ? (
+                <>
+                  <p>1. Tài khoản hội viên FITOS được dùng để đặt lịch tập, theo dõi tiến độ cá nhân và mua sắm sản phẩm/gói tập chính hãng tại Studio.</p>
+                  <p>2. Hội viên có trách nhiệm bảo mật thông tin đăng nhập và cung cấp thông tin liên hệ chính xác để nhận xác nhận đơn hàng &amp; lịch tập.</p>
+                  <p>3. Mọi chương trình khuyến mãi, voucher và hạng VIP được áp dụng theo điều kiện hiển thị tại thời điểm thanh toán.</p>
+                </>
+              ) : (
+                <>
+                  <p>1. FITOS chỉ thu thập thông tin cần thiết (họ tên, email, số điện thoại, lịch sử tập luyện và giao dịch) nhằm phục vụ vận hành phòng tập và chăm sóc hội viên.</p>
+                  <p>2. Dữ liệu cá nhân được bảo vệ bằng cơ chế phân quyền theo vai trò và không chia sẻ cho bên thứ ba ngoài phạm vi dịch vụ.</p>
+                  <p>3. Bạn có thể yêu cầu cập nhật hoặc xoá thông tin tài khoản bất kỳ lúc nào tại quầy lễ tân Studio.</p>
+                </>
+              )}
+            </div>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setAgreedToTerms(true);
+                  setLegalModal(null);
+                }}
+                className="px-4 py-2 rounded-lg bg-[#D7FF3F] hover:bg-[#C4E82E] text-[#111310] text-xs font-bold cursor-pointer"
+              >
+                Đã hiểu &amp; Đồng ý
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

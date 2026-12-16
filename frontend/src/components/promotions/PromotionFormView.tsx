@@ -21,6 +21,7 @@ interface PromotionFormViewProps {
   initialForm: PromotionFormState;
   categories: CategoryDto[];
   products: ProductDto[];
+  submitting?: boolean;
   onBack: () => void;
   onSubmit: (form: PromotionFormState, mode: 'draft' | 'activate') => void;
 }
@@ -86,6 +87,7 @@ export default function PromotionFormView({
   initialForm,
   categories,
   products,
+  submitting = false,
   onBack,
   onSubmit,
 }: PromotionFormViewProps) {
@@ -1040,17 +1042,19 @@ export default function PromotionFormView({
               <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
                 <button
                   type="button"
+                  disabled={submitting}
                   onClick={() => validateAndSubmit('draft')}
-                  className="flex-1 h-11 rounded-xl border border-[#C9CCC3] bg-white hover:bg-[#F5F5F0] text-sm font-semibold text-[#5E625A] hover:text-[#111310] transition-colors"
+                  className="flex-1 h-11 rounded-xl border border-[#C9CCC3] bg-white hover:bg-[#F5F5F0] text-sm font-semibold text-[#5E625A] hover:text-[#111310] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Lưu nháp
+                  {submitting ? 'Đang lưu...' : 'Lưu nháp'}
                 </button>
                 <button
                   type="button"
+                  disabled={submitting}
                   onClick={() => validateAndSubmit('activate')}
-                  className="flex-1 h-11 rounded-xl bg-[#14532D] hover:bg-[#166534] active:bg-[#052E16] text-sm font-semibold text-white shadow-sm transition-colors"
+                  className="flex-1 h-11 rounded-xl bg-[#14532D] hover:bg-[#166534] active:bg-[#052E16] text-sm font-semibold text-white shadow-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Kích hoạt chương trình
+                  {submitting ? 'Đang xử lý...' : 'Kích hoạt chương trình'}
                 </button>
               </div>
             </div>

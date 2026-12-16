@@ -856,7 +856,10 @@ function RetailOrders() {
                       </button>
                     )}
 
-                    {selectedDetail.status === 'PAID' && productItems.length > 0 && !showReturn && (
+                    {selectedDetail.status === 'PAID' &&
+                      productItems.length > 0 &&
+                      !showReturn &&
+                      (user?.role === 'MANAGER' || user?.role === 'ADMIN') && (
                       <button
                         type="button"
                         onClick={() => {

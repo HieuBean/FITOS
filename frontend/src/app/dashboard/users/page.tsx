@@ -189,7 +189,7 @@ export default function UsersPage() {
     } catch (err: unknown) {
       setError(
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
-          editingUser ? 'Cập nhật tài khoản thất bại.' : 'Tạo tài khoản thất bại.',
+          (editingUser ? 'Cập nhật tài khoản thất bại.' : 'Tạo tài khoản thất bại.'),
       );
     } finally {
       setSaving(false);

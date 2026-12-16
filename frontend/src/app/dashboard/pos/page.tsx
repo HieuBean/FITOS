@@ -88,6 +88,7 @@ function PosScreen() {
   const [customerOptions, setCustomerOptions] = useState<CustomerOption[]>([]);
   const [showNewCustomer, setShowNewCustomer] = useState(false);
   const [newCustomer, setNewCustomer] = useState({ fullName: '', phone: '' });
+  const [savingCustomer, setSavingCustomer] = useState(false);
 
   // ---- thanh toán & khuyến mãi ---------------------------------------------
   const [discountAmount, setDiscountAmount] = useState('');
@@ -295,10 +296,12 @@ function PosScreen() {
   }, [customerQuery]);
 
   const submitNewCustomer = async () => {
+    if (savingCustomer) return;
     if (!newCustomer.fullName.trim() || !newCustomer.phone.trim()) {
       setBanner({ kind: 'error', text: 'Nhập tên và số điện thoại khách' });
       return;
     }
+    setSavingCustomer(true);
     try {
       const created = await quickCustomer({
         fullName: newCustomer.fullName.trim(),
@@ -315,6 +318,8 @@ function PosScreen() {
         kind: 'error',
         text: err?.response?.data?.message || 'Không tạo được khách hàng',
       });
+    } finally {
+      setSavingCustomer(false);
     }
   };
 
@@ -1089,17 +1094,22 @@ function PosScreen() {
             <div className="mt-5 flex gap-2">
               <button
                 type="button"
-                onClick={() => setShowNewCustomer(false)}
-                className="flex-1 h-11 rounded-lg border border-[#DADCD3] text-sm font-semibold text-[#111310] hover:bg-[#F5F5F0]"
+                disabled={savingCustomer}
+                onClick={() => {
+                  setShowNewCustomer(false);
+                  setNewCustomer({ fullName: '', phone: '' });
+                }}
+                className="flex-1 h-11 rounded-lg border border-[#DADCD3] text-sm font-semibold text-[#111310] hover:bg-[#F5F5F0] disabled:opacity-50"
               >
                 Huỷ
               </button>
               <button
                 type="button"
+                disabled={savingCustomer}
                 onClick={submitNewCustomer}
-                className="flex-1 h-11 rounded-lg bg-[#111310] text-sm font-bold text-white hover:brightness-110"
+                className="flex-1 h-11 rounded-lg bg-[#111310] text-sm font-bold text-white hover:brightness-110 disabled:opacity-50"
               >
-                Lưu khách
+                {savingCustomer ? 'Đang lưu...' : 'Lưu khách'}
               </button>
             </div>
           </div>

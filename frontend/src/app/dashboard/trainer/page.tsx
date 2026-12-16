@@ -1,8 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { completePTSession } from '@/lib/api';
+
+const TRAINER_NOTES_STORAGE_KEY = 'fitos_trainer_client_notes';
 
 interface ClientItem {
   id: number;
@@ -36,14 +38,28 @@ const sessions = [
 export default function TrainerPage() {
   const [clients, setClients] = useState<ClientItem[]>(initialClients);
   const [completedSessions, setCompletedSessions] = useState<number[]>([]);
+  const [completingSessionId, setCompletingSessionId] = useState<number | null>(null);
   const [selectedClient, setSelectedClient] = useState<ClientItem | null>(null);
   const [logNote, setLogNote] = useState('');
   const [showLogModal, setShowLogModal] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(TRAINER_NOTES_STORAGE_KEY);
+      if (!raw) return;
+      const savedNotes = JSON.parse(raw) as Record<string, string>;
+      setClients((prev) =>
+        prev.map((c) => (savedNotes[String(c.id)] ? { ...c, note: savedNotes[String(c.id)] } : c)),
+      );
+    } catch {
+      // ignore invalid storage
+    }
+  }, []);
+
   function triggerToast(msg: string) {
     setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3000);
+    setTimeout(() => setToastMessage(null), 3500);
   }
 
   // Idempotent complete session
@@ -52,31 +68,45 @@ export default function TrainerPage() {
       triggerToast(`Buổi tập của ${clientName} đã được xác nhận hoàn tất trước đó!`);
       return;
     }
+    if (completingSessionId === sessionId) return;
 
+    setCompletingSessionId(sessionId);
     try {
-      // Call backend API /api/pt-sessions/{id}/complete via typed client
-      const ok = await completePTSession(sessionId);
+      const ok = await completePTSession(sessionId, `Xác nhận hoàn tất buổi PT: ${clientName}`);
       if (ok) {
         setCompletedSessions((prev) => [...prev, sessionId]);
-        triggerToast(`✅ Đã trừ 1 buổi PT của ${clientName} thành công (UUID Idempotent)!`);
+        triggerToast(`✅ Đã trừ 1 buổi PT của ${clientName} thành công!`);
       } else {
-        // Fallback demo state
-        setCompletedSessions((prev) => [...prev, sessionId]);
-        triggerToast(`✅ Đã hoàn tất buổi PT của ${clientName} (Idempotent: Session #${sessionId})`);
+        triggerToast(`❌ Không thể xác nhận hoàn tất buổi PT của ${clientName}.`);
       }
-    } catch {
-      setCompletedSessions((prev) => [...prev, sessionId]);
-      triggerToast(`✅ Đã hoàn tất buổi PT của ${clientName} (Demo fallback)`);
+    } catch (err: any) {
+      const msg =
+        err?.response?.data?.message ||
+        err?.message ||
+        `Không thể xác nhận hoàn tất buổi PT #${sessionId}. Vui lòng kiểm tra dữ liệu ca PT.`;
+      triggerToast(`❌ ${msg}`);
+    } finally {
+      setCompletingSessionId(null);
     }
   }
 
   function handleSaveNote() {
     if (!selectedClient) return;
-    setClients((prev) =>
-      prev.map((c) =>
-        c.id === selectedClient.id ? { ...c, note: logNote } : c
-      )
-    );
+    setClients((prev) => {
+      const next = prev.map((c) =>
+        c.id === selectedClient.id ? { ...c, note: logNote } : c,
+      );
+      try {
+        const noteMap: Record<string, string> = {};
+        next.forEach((c) => {
+          noteMap[String(c.id)] = c.note;
+        });
+        localStorage.setItem(TRAINER_NOTES_STORAGE_KEY, JSON.stringify(noteMap));
+      } catch {
+        // ignore storage quota errors
+      }
+      return next;
+    });
     setShowLogModal(false);
     triggerToast(`Đã lưu nhật ký huấn luyện cho ${selectedClient.name}`);
   }
@@ -145,12 +175,6 @@ export default function TrainerPage() {
             <span>💪</span> Thiết kế giáo án (Workout Builder)
           </Link>
           <Link
-            href="/dashboard/reports"
-            className="inline-flex items-center gap-2 px-4 py-2 bg-white border border-[#DADCD3] rounded-xl text-xs font-bold text-[#111310] hover:bg-[#FAF9F5] shadow-sm transition-colors"
-          >
-            <span>📊</span> Báo cáo doanh thu &amp; Occupancy
-          </Link>
-          <Link
             href="/dashboard/customers"
             className="inline-flex items-center gap-2 px-4 py-2 bg-white border border-[#DADCD3] rounded-xl text-xs font-bold text-[#111310] hover:bg-[#FAF9F5] shadow-sm transition-colors"
           >
@@ -196,15 +220,20 @@ export default function TrainerPage() {
 
                   {session.type === 'PT' && session.sessionId && (
                     <button
+                      type="button"
                       onClick={() => handleCompleteSession(session.sessionId!, session.name)}
-                      disabled={isCompleted}
-                      className={`mt-4 w-full py-1.5 px-2 rounded-lg text-xs font-semibold transition-all ${
+                      disabled={isCompleted || completingSessionId === session.sessionId}
+                      className={`mt-4 w-full py-1.5 px-2 rounded-lg text-xs font-semibold transition-all disabled:opacity-60 ${
                         isCompleted
                           ? 'bg-[#526B00] text-white cursor-default'
                           : 'bg-[#111310] text-white hover:bg-black'
                       }`}
                     >
-                      {isCompleted ? '✓ Đã hoàn tất & Trừ buổi' : 'Xác nhận hoàn tất PT'}
+                      {isCompleted
+                        ? '✓ Đã hoàn tất & Trừ buổi'
+                        : completingSessionId === session.sessionId
+                          ? 'Đang xác nhận...'
+                          : 'Xác nhận hoàn tất PT'}
                     </button>
                   )}
                 </div>

@@ -344,11 +344,19 @@ export default function LeadDetailPage() {
               {/* Chuyển đổi thành hội viên */}
               <div className="pt-2">
                 <button
+                  type="button"
+                  disabled={isUpdatingStatus || lead.status === 'CONVERTED'}
                   onClick={() => handleStatusChange('CONVERTED')}
-                  className="w-full bg-[#171A16] hover:bg-black text-[#D7FF3F] font-bold text-xs uppercase py-2.5 rounded-lg transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="w-full bg-[#171A16] hover:bg-black text-[#D7FF3F] font-bold text-xs uppercase py-2.5 rounded-lg transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <span>🎉</span>
-                  <span>Chuyển đổi thành hội viên</span>
+                  <span>
+                    {lead.status === 'CONVERTED'
+                      ? 'Đã chuyển đổi thành hội viên'
+                      : isUpdatingStatus
+                        ? 'Đang xử lý...'
+                        : 'Chuyển đổi thành hội viên'}
+                  </span>
                 </button>
               </div>
             </div>

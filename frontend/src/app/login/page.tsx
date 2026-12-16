@@ -25,6 +25,38 @@ function LoginForm() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const [showForgotModal, setShowForgotModal] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotSubmitting, setForgotSubmitting] = useState(false);
+  const [forgotFeedback, setForgotFeedback] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
+
+  const handleForgotSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = forgotEmail.trim();
+    if (!trimmed) {
+      setForgotFeedback({ kind: 'error', text: 'Vui lòng nhập địa chỉ email tài khoản.' });
+      return;
+    }
+    setForgotSubmitting(true);
+    setForgotFeedback(null);
+    try {
+      const res = await api.post('/auth/forgot-password', { email: trimmed });
+      setForgotFeedback({
+        kind: 'success',
+        text:
+          res.data?.message ||
+          'Nếu email tồn tại trong hệ thống, hướng dẫn đặt lại mật khẩu đã được gửi.',
+      });
+    } catch (err: any) {
+      setForgotFeedback({
+        kind: 'error',
+        text: err?.response?.data?.message || 'Không thể gửi yêu cầu đặt lại mật khẩu. Vui lòng thử lại.',
+      });
+    } finally {
+      setForgotSubmitting(false);
+    }
+  };
+
   useEffect(() => {
     if (portalParam === 'studio') {
       setAccountType('staff');
@@ -199,9 +231,17 @@ function LoginForm() {
             >
               Mật khẩu
             </label>
-            <a href="/forgot-password" className="text-xs text-[#526B00] font-medium hover:underline">
+            <button
+              type="button"
+              onClick={() => {
+                setForgotEmail(email);
+                setForgotFeedback(null);
+                setShowForgotModal(true);
+              }}
+              className="text-xs text-[#526B00] font-medium hover:underline cursor-pointer"
+            >
               Quên mật khẩu?
-            </a>
+            </button>
           </div>
           <PasswordInput
             id="login-password"
@@ -241,6 +281,87 @@ function LoginForm() {
           Tạo tài khoản ngay
         </Link>
       </div>
+
+      {showForgotModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="forgot-password-title"
+        >
+          <div className="w-full max-w-md rounded-2xl bg-white border border-[#DADCD3] p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-3 mb-3">
+              <div>
+                <h2 id="forgot-password-title" className="text-lg font-bold text-[#111310]">
+                  Quên mật khẩu
+                </h2>
+                <p className="text-xs text-[#5E625A] mt-1">
+                  Nhập email đã đăng ký để nhận hướng dẫn đặt lại mật khẩu.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowForgotModal(false)}
+                className="text-[#5E625A] hover:text-[#111310] text-lg leading-none px-1 cursor-pointer"
+                aria-label="Đóng"
+              >
+                ×
+              </button>
+            </div>
+
+            {forgotFeedback && (
+              <div
+                role={forgotFeedback.kind === 'error' ? 'alert' : 'status'}
+                className={`mb-4 rounded-lg border px-3.5 py-2.5 text-xs font-medium ${
+                  forgotFeedback.kind === 'error'
+                    ? 'bg-red-50 border-red-200 text-red-700'
+                    : 'bg-[#F3F9E1] border-[#C5DC6E] text-[#3F4A12]'
+                }`}
+              >
+                {forgotFeedback.text}
+              </div>
+            )}
+
+            <form onSubmit={handleForgotSubmit} className="space-y-4">
+              <div>
+                <label
+                  htmlFor="forgot-email"
+                  className="block text-xs font-semibold text-[#111310] uppercase tracking-[0.05em] mb-1.5"
+                >
+                  Email tài khoản
+                </label>
+                <input
+                  id="forgot-email"
+                  type="email"
+                  required
+                  value={forgotEmail}
+                  onChange={(e) => setForgotEmail(e.target.value)}
+                  placeholder="khachhang@fitos.io"
+                  disabled={forgotSubmitting}
+                  className="w-full border border-[#DADCD3] rounded-lg px-3.5 py-2.5 text-sm text-[#111310] bg-white focus:outline-none focus:ring-2 focus:ring-[#D7FF3F]"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setShowForgotModal(false)}
+                  className="px-4 py-2 rounded-lg border border-[#DADCD3] text-xs font-semibold text-[#5E625A] hover:bg-[#F5F5F0] cursor-pointer"
+                >
+                  Đóng
+                </button>
+                <button
+                  type="submit"
+                  disabled={forgotSubmitting}
+                  className="px-4 py-2 rounded-lg bg-[#D7FF3F] hover:bg-[#C4E82E] text-[#111310] text-xs font-bold disabled:opacity-60 cursor-pointer"
+                >
+                  {forgotSubmitting ? 'Đang gửi...' : 'Gửi yêu cầu'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

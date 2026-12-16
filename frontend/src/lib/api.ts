@@ -193,10 +193,9 @@ export async function getExercises(muscleGroup?: string): Promise<Exercise[]> {
 
 export async function getWorkoutPlans(customerId = 1): Promise<WorkoutPlan[]> {
   try {
-    const res = await fetch(`${API_BASE}/workout-plans?customerId=${customerId}`);
-    if (!res.ok) throw new Error('Failed to fetch workout plans');
-    const data = await res.json();
-    return Array.isArray(data) ? data : data.content || [];
+    const res = await api.get('/workout-plans', { params: { customerId } });
+    const data = res.data;
+    return Array.isArray(data) ? data : data?.content || [];
   } catch (err) {
     console.warn('API getWorkoutPlans fallback:', err);
     return [
@@ -236,9 +235,8 @@ export async function getWorkoutPlans(customerId = 1): Promise<WorkoutPlan[]> {
 
 export async function getWorkoutPlanById(id: number): Promise<WorkoutPlan | null> {
   try {
-    const res = await fetch(`${API_BASE}/workout-plans/${id}`);
-    if (!res.ok) throw new Error('Failed to fetch plan detail');
-    return await res.json();
+    const res = await api.get(`/workout-plans/${id}`);
+    return res.data;
   } catch (err) {
     console.warn('API getWorkoutPlanById fallback:', err);
     const plans = await getWorkoutPlans();
@@ -247,13 +245,8 @@ export async function getWorkoutPlanById(id: number): Promise<WorkoutPlan | null
 }
 
 export async function createWorkoutPlan(plan: WorkoutPlan): Promise<WorkoutPlan> {
-  const res = await fetch(`${API_BASE}/workout-plans`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(plan),
-  });
-  if (!res.ok) throw new Error('Failed to create plan');
-  return await res.json();
+  const res = await api.post('/workout-plans', plan);
+  return res.data;
 }
 
 /**
@@ -393,21 +386,23 @@ export async function requestAiRecommendation(customerId = 1, goal = 'MUSCLE_GAI
 }
 
 export async function acceptAiRecommendation(recId: number) {
-  const res = await api.post(`/ai/recommend/${recId}/accept`);
+  const res = await api.patch(`/ai/recommendations/${recId}/accept`);
   return res.status === 200;
 }
 
 export async function dismissAiRecommendation(recId: number) {
-  const res = await api.post(`/ai/recommend/${recId}/dismiss`);
+  const res = await api.patch(`/ai/recommendations/${recId}/dismiss`);
   return res.status === 200;
 }
 
-export async function completePTSession(sessionId: number): Promise<boolean> {
-  try {
-    const res = await api.patch(`/pt-sessions/${sessionId}/complete`);
-    return res.status === 200;
-  } catch (err) {
-    console.warn('API completePTSession fallback:', err);
-    return true;
-  }
+export async function completePTSession(
+  sessionId: number,
+  trainingNotes?: string,
+): Promise<boolean> {
+  const completionRef = `PT-${sessionId}-${Date.now()}`;
+  const res = await api.patch(`/pt-sessions/${sessionId}/complete`, {
+    completionRef,
+    trainingNotes,
+  });
+  return res.status === 200;
 }

@@ -92,8 +92,12 @@ export default function WorkoutBuilderPage() {
         exercises: planExercises,
       });
       showToast('🎉 Đã lưu và đồng bộ giáo án lên hệ thống!');
-    } catch {
-      showToast('✅ Đã lưu giáo án thành công (Offline Draft)!');
+    } catch (err: any) {
+      const msg =
+        err?.response?.data?.message ||
+        err?.message ||
+        'Không thể lưu giáo án lên hệ thống. Vui lòng kiểm tra quyền hoặc thử lại.';
+      showToast(`❌ ${msg}`);
     } finally {
       setLoading(false);
     }

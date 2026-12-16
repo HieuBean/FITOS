@@ -161,15 +161,11 @@ export default function CreateSalePage() {
         )}&amount=${total}&method=${paymentMethod}`
       );
     } catch (err: any) {
-      // If backend is not running, proceed gracefully with generated reference
-      const fakeRef = `ORD-${Date.now().toString().slice(-6)}`;
-      router.push(
-        `/dashboard/payment-confirmed?orderRef=${fakeRef}&customerName=${encodeURIComponent(
-          selectedCustomer.fullName
-        )}&customerEmail=${encodeURIComponent(selectedCustomer.email)}&planName=${encodeURIComponent(
-          activePlan.name
-        )}&amount=${total}&method=${paymentMethod}`
-      );
+      const msg =
+        err?.response?.data?.message ||
+        err?.message ||
+        'Không thể tạo đơn hàng. Vui lòng kiểm tra kết nối hoặc thử lại.';
+      setErrorMessage(msg);
     } finally {
       setSubmitting(false);
     }
