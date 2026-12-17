@@ -1486,6 +1486,7 @@ export function CustomerOrderHistoryModal({
   orders,
   initialOrder,
   lookupPhone,
+  isLoggedIn = false,
   onLookupByPhone,
   loading,
 }: {
@@ -1494,6 +1495,7 @@ export function CustomerOrderHistoryModal({
   orders: RetailOrderDto[];
   initialOrder?: RetailOrderDto | null;
   lookupPhone: string;
+  isLoggedIn?: boolean;
   onLookupByPhone: (phone: string) => void;
   loading?: boolean;
 }) {
@@ -1552,18 +1554,28 @@ export function CustomerOrderHistoryModal({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            onLookupByPhone(phoneDraft);
+            onLookupByPhone(isLoggedIn ? lookupPhone : phoneDraft);
           }}
           className="bg-[#F5F5F0] border-b border-[#DADCD3] px-6 py-3 flex flex-wrap items-center gap-2.5"
         >
-          <span className="text-xs font-semibold text-[#5E625A]">Tra cứu lịch sử theo SĐT mua hàng:</span>
-          <input
-            type="tel"
-            value={phoneDraft}
-            onChange={(e) => setPhoneDraft(e.target.value)}
-            placeholder="Nhập số điện thoại đặt hàng..."
-            className="flex-1 min-w-[180px] max-w-xs bg-white border border-[#DADCD3] rounded-lg px-3 py-1.5 text-xs font-semibold text-[#111310]"
-          />
+          <span className="text-xs font-semibold text-[#5E625A]">
+            {isLoggedIn ? 'Lịch sử đơn hàng của tài khoản đang đăng nhập:' : 'Tra cứu lịch sử theo SĐT mua hàng:'}
+          </span>
+          {!isLoggedIn ? (
+            <input
+              type="tel"
+              value={phoneDraft}
+              onChange={(e) => setPhoneDraft(e.target.value)}
+              placeholder="Nhập số điện thoại đặt hàng..."
+              className="flex-1 min-w-[180px] max-w-xs bg-white border border-[#DADCD3] rounded-lg px-3 py-1.5 text-xs font-semibold text-[#111310]"
+            />
+          ) : (
+            lookupPhone && (
+              <span className="bg-white border border-[#DADCD3] rounded-lg px-3 py-1.5 text-xs font-bold text-[#111310]">
+                {lookupPhone}
+              </span>
+            )
+          )}
           <button
             type="submit"
             disabled={loading}

@@ -227,11 +227,11 @@ export default function CustomerStorefrontPage() {
       lastCatalogFetchRef.current = Date.now();
       if (data.loggedInCustomer?.found) {
         setVipInfo(data.loggedInCustomer);
-        setCustomerName((prev) => prev || data.loggedInCustomer?.fullName || '');
-        setCustomerPhone((prev) => prev || data.loggedInCustomer?.phone || '');
-        setVipLookupPhone((prev) => prev || data.loggedInCustomer?.phone || '');
-        setCustomerEmail((prev) => prev || data.loggedInCustomer?.email || '');
-        setCustomerAddress((prev) => prev || data.loggedInCustomer?.address || '');
+        setCustomerName(data.loggedInCustomer.fullName || '');
+        setCustomerPhone(data.loggedInCustomer.phone || '');
+        setVipLookupPhone(data.loggedInCustomer.phone || '');
+        setCustomerEmail(data.loggedInCustomer.email || '');
+        setCustomerAddress(data.loggedInCustomer.address || '');
       }
     } catch (err: any) {
       if (!silent) {
@@ -309,6 +309,7 @@ export default function CustomerStorefrontPage() {
         setCustomerName('');
         setCustomerPhone('');
         setCustomerEmail('');
+        setCustomerAddress('');
         setVipLookupPhone('');
         setRecentOrders([]);
         try {
@@ -323,13 +324,17 @@ export default function CustomerStorefrontPage() {
     }
     hadLoggedUserRef.current = true;
     setLoggedUserRole(user.role || null);
-    setCustomerName((prev) => prev || user.fullName || '');
-    if (user.phone) {
-      setCustomerPhone((prev) => prev || user.phone || '');
-      setVipLookupPhone((prev) => prev || user.phone || '');
-    }
-    if (user.email) {
-      setCustomerEmail((prev) => prev || user.email || '');
+    setCustomerName(user.fullName || '');
+    setCustomerPhone(user.phone || '');
+    setVipLookupPhone(user.phone || '');
+    setCustomerEmail(user.email || '');
+    setCustomerAddress('');
+    setRecentOrders([]);
+    try {
+      localStorage.removeItem(PHONE_STORAGE_KEY);
+      localStorage.removeItem(ORDERS_STORAGE_KEY);
+    } catch {
+      // ignore
     }
     fetchCatalog();
 
@@ -361,21 +366,27 @@ export default function CustomerStorefrontPage() {
       const explicitPhoneLookup = phoneOverride !== undefined;
       const targetPhone = (phoneOverride ?? customerPhone).trim();
       const sourceList = currentList ?? recentOrders;
-      const refs = explicitPhoneLookup ? [] : sourceList.map((o) => o.orderReference).filter(Boolean);
+      const refs = user || explicitPhoneLookup ? [] : sourceList.map((o) => o.orderReference).filter(Boolean);
       if (!user && !targetPhone && refs.length === 0) return;
 
       setHistoryLoading(true);
       try {
-        const fresh = await fetchPublicCustomerOrders({
-          phone: targetPhone || undefined,
-          refs,
-        });
-        if (explicitPhoneLookup || fresh.length > 0) {
+        const fresh = await fetchPublicCustomerOrders(
+          user
+            ? {}
+            : {
+                phone: targetPhone || undefined,
+                refs,
+              }
+        );
+        if (user || explicitPhoneLookup || fresh.length > 0) {
           setRecentOrders(fresh);
-          try {
-            localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(fresh.slice(0, 15)));
-          } catch {
-            // ignore
+          if (!user) {
+            try {
+              localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(fresh.slice(0, 15)));
+            } catch {
+              // ignore
+            }
           }
         }
       } catch {
@@ -3006,8 +3017,13 @@ export default function CustomerStorefrontPage() {
         orders={recentOrders}
         initialOrder={historySelectedOrder}
         lookupPhone={customerPhone}
+        isLoggedIn={Boolean(user)}
         loading={historyLoading}
         onLookupByPhone={(ph) => {
+          if (user) {
+            void refreshCustomerOrderHistory();
+            return;
+          }
           setCustomerPhone(ph);
           try {
             localStorage.setItem(PHONE_STORAGE_KEY, ph.trim());

@@ -247,17 +247,23 @@ public class PublicStorefrontController {
         return StudioContext.callWithStudio(studioId, () -> {
             java.util.LinkedHashMap<Long, com.fitos.model.Order> collected = new java.util.LinkedHashMap<>();
 
-            // 1) Đơn của hội viên đang đăng nhập
-            resolveAuthenticatedCustomer(studioId).ifPresent(authCust -> {
-                if (authCust.customerId() != null) {
-                    orderRepository.findByCustomerIdAndStudioIdOrderByCreatedAtDesc(authCust.customerId(), studioId)
-                            .stream()
-                            .filter(o -> !"RETAIL_RETURN".equalsIgnoreCase(o.getOrderType()))
-                            .forEach(o -> collected.put(o.getId(), o));
+            // 1) Nếu hội viên đã đăng nhập: CHỈ trả về đơn hàng của chính tài khoản đó (cô lập tuyệt đối, không gộp theo SĐT/refs khác)
+            Optional<CustomerVipLookup> authCust = resolveAuthenticatedCustomer(studioId);
+            if (authCust.isPresent()) {
+                Long authCustomerId = authCust.get().customerId();
+                if (authCustomerId == null) {
+                    return List.of();
                 }
-            });
+                return orderRepository.findByCustomerIdAndStudioIdOrderByCreatedAtDesc(authCustomerId, studioId)
+                        .stream()
+                        .filter(o -> !"RETAIL_RETURN".equalsIgnoreCase(o.getOrderType()))
+                        .limit(50)
+                        .map(retailOrderService::toResponse)
+                        .map(this::sanitizeForCustomer)
+                        .toList();
+            }
 
-            // 2) Đơn theo số điện thoại tra cứu
+            // 2) Khách vãng lai chưa đăng nhập: tra cứu theo SĐT mua hàng hoặc mã đơn lưu trên trình duyệt
             if (phone != null && !phone.isBlank()) {
                 customerRepository.findByPhoneAndStudioId(phone.trim(), studioId).ifPresent(cust ->
                         orderRepository.findByCustomerIdAndStudioIdOrderByCreatedAtDesc(cust.getId(), studioId)
@@ -266,7 +272,6 @@ public class PublicStorefrontController {
                                 .forEach(o -> collected.put(o.getId(), o)));
             }
 
-            // 3) Đơn theo danh sách mã đơn lưu trên trình duyệt của khách
             if (refs != null) {
                 for (String ref : refs) {
                     if (ref != null && !ref.isBlank()) {
