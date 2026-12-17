@@ -236,6 +236,12 @@ public class RetailOrderService {
                 && !Boolean.FALSE.equals(req.getAutoSettle())
                 && req.getPaymentMethod() != null && !req.getPaymentMethod().isBlank();
 
+        String resolvedShippingAddress = (req.getShippingAddress() != null && !req.getShippingAddress().isBlank())
+                ? req.getShippingAddress().trim()
+                : (customer.getAddress() != null && !customer.getAddress().isBlank()
+                    ? customer.getAddress().trim()
+                    : null);
+
         Order order = Order.builder()
                 .studioId(studioId)
                 .customerId(customer.getId())
@@ -252,6 +258,7 @@ public class RetailOrderService {
                 .preferredPaymentMethod(req.getPaymentMethod() == null || req.getPaymentMethod().isBlank()
                         ? null
                         : req.getPaymentMethod().trim())
+                .shippingAddress(resolvedShippingAddress)
                 .notes(req.getNotes())
                 .clientRequestId(req.getClientRequestId() == null || req.getClientRequestId().isBlank()
                         ? null
@@ -678,6 +685,7 @@ public class RetailOrderService {
                 .cashierName(cashierName)
                 .customerName(full.getCustomerName())
                 .customerPhone(full.getCustomerPhone())
+                .shippingAddress(full.getShippingAddress())
                 .customerIsVip(full.isCustomerIsVip())
                 .customerVipLabel(full.getCustomerVipLabel())
                 .items(full.getItems())
@@ -755,6 +763,11 @@ public class RetailOrderService {
 
         var vip = promotionService.getCustomerVipStatus(studioId, order.getCustomerId());
         String salesChannel = resolveSalesChannel(order);
+        String resolvedAddress = (order.getShippingAddress() != null && !order.getShippingAddress().isBlank())
+                ? order.getShippingAddress()
+                : (customer != null && customer.getAddress() != null && !customer.getAddress().isBlank()
+                    ? customer.getAddress()
+                    : null);
         return RetailOrderResponse.builder()
                 .id(order.getId())
                 .orderReference(order.getOrderReference())
@@ -764,6 +777,7 @@ public class RetailOrderService {
                 .customerId(order.getCustomerId())
                 .customerName(customer != null ? customer.getFullName() : null)
                 .customerPhone(customer != null ? customer.getPhone() : null)
+                .shippingAddress(resolvedAddress)
                 .customerIsVip(vip.isVip())
                 .customerVipLabel(vip.vipLabel())
                 .subtotalAmount(order.getSubtotalAmount())

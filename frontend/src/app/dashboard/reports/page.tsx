@@ -2,6 +2,10 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import RoleGuard from '@/components/RoleGuard';
+import ProductsTopQuarterlySection, {
+  computeNiceAxis,
+  formatAxisTick,
+} from '@/components/reports/ProductsTopQuarterlySection';
 import api from '@/lib/api';
 import { formatCurrency } from '@/lib/contracts';
 
@@ -55,19 +59,11 @@ const tabs: { id: Tab; label: string }[] = [
   { id: 'people', label: 'Theo NV / KH' }, { id: 'products', label: 'Theo Sản phẩm' },
   { id: 'extended', label: 'NCC · KM · KH VIP' },
 ];
-const QUARTER_COLORS = ['#8BBE43', '#2E8B57', '#E09F1F', '#3A5B61'];
 const inputClass = 'h-10 rounded-lg border border-[#D2D7CA] bg-white px-3 text-sm text-[#171B16] focus:border-[#657F00] focus:outline-none focus:ring-2 focus:ring-[#D7FF3F]';
 const buttonClass = 'h-10 rounded-lg px-4 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#526B00] disabled:opacity-50';
 const money = (value: number | null | undefined) => formatCurrency(Number(value ?? 0));
 const moneyPlain = (value: number | null | undefined) =>
   Math.round(Number(value ?? 0)).toLocaleString('vi-VN');
-const moneyCompact = (value: number | null | undefined) => {
-  const n = Number(value ?? 0);
-  if (Math.abs(n) >= 1_000_000_000) return `${(n / 1_000_000_000).toFixed(2).replace('.', ',')} tỷ`;
-  if (Math.abs(n) >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace('.', ',')} tr`;
-  if (Math.abs(n) >= 1_000) return `${Math.round(n / 1_000)}k`;
-  return `${Math.round(n)}`;
-};
 const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
 const dayEnd = (year: number, month: number) => new Date(Date.UTC(year, month, 0)).getUTCDate();
 const dateOnly = (value: string) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(value));
@@ -129,54 +125,67 @@ function MatrixTable({
         <span className="font-semibold text-[#37422C]">{unitNote}</span>
       </div>
     )}
-    <table className={compact ? 'w-full min-w-[520px] lg:min-w-0 text-sm' : 'w-full min-w-[620px] text-sm'}>
+    <table className={compact ? 'w-full min-w-[520px] lg:min-w-0 border-collapse text-sm' : 'w-full min-w-max border-collapse text-sm'}>
       <thead className="bg-[#F2F5EA] text-[#37422C]"><tr>
-        <th scope="col" className={`sticky left-0 bg-[#F2F5EA] py-3 text-left font-bold ${compact ? 'px-3' : 'px-4'}`}>{firstLabel}</th>
-        {matrix.columns.map((column, index) => <th key={column} scope="col" className={`whitespace-nowrap py-3 text-right ${compact ? 'px-2' : 'px-3'}`}>
+        <th
+          scope="col"
+          className={`sticky left-0 z-20 whitespace-nowrap border-r border-[#DEE2D5] bg-[#F2F5EA] py-2.5 text-left font-bold ${compact ? 'px-3' : 'min-w-[210px] px-4'}`}
+        >
+          {firstLabel}
+        </th>
+        {matrix.columns.map((column, index) => <th key={column} scope="col" className={`whitespace-nowrap py-2.5 text-right ${compact ? 'px-2' : 'px-3'}`}>
           <button type="button" onClick={() => changeSort(index)} className="font-bold underline-offset-2 hover:underline" aria-label={`Sắp xếp theo ${column}`}>{column}</button>
         </th>)}
-        <th scope="col" className={`whitespace-nowrap border-l border-[#DEE2D5] bg-[#E9EFE0] py-3 text-right ${compact ? 'px-3' : 'px-4'}`}><button type="button" onClick={() => changeSort(-1)} className="font-bold">TC</button></th>
+        <th scope="col" className={`whitespace-nowrap border-l border-[#DEE2D5] bg-[#E9EFE0] py-2.5 text-right ${compact ? 'px-3' : 'px-4'}`}><button type="button" onClick={() => changeSort(-1)} className="font-bold">TC</button></th>
       </tr></thead>
       <tbody>
-        {rows.map((row, rowIdx) => <tr key={row.id ?? row.name} className="border-t border-[#E7EAE2] even:bg-[#FAFBF8]">
-          <th scope="row" className={`sticky left-0 bg-inherit py-3 text-left font-medium ${compact ? 'max-w-[205px] px-3 text-xs xl:text-sm' : 'px-4'}`}>
-            <div className="flex items-center gap-2">
-              {showRank && (
-                <span
-                  className={`inline-flex h-5 min-w-[24px] shrink-0 items-center justify-center rounded-full px-1.5 text-[10px] font-bold tabular-nums ${
-                    rowIdx < 3 ? 'bg-[#171B16] text-[#D7FF3F]' : 'bg-[#EEF1E8] text-[#495244]'
-                  }`}
+        {rows.map((row, rowIdx) => {
+          const rowBg = rowIdx % 2 === 1 ? 'bg-[#FAFBF8]' : 'bg-white';
+          return (
+          <tr key={row.id ?? row.name} className={`border-t border-[#E7EAE2] ${rowBg}`}>
+            <th
+              scope="row"
+              className={`sticky left-0 z-10 whitespace-nowrap border-r border-[#E7EAE2] ${rowBg} py-2.5 text-left font-semibold text-[#171B16] ${compact ? 'max-w-[205px] px-3 text-xs xl:text-sm' : 'min-w-[210px] px-4 text-sm'}`}
+            >
+              <div className="flex items-center gap-2">
+                {showRank && (
+                  <span
+                    className={`inline-flex h-5 min-w-[24px] shrink-0 items-center justify-center rounded-full px-1.5 text-[10px] font-bold tabular-nums ${
+                      rowIdx < 3 ? 'bg-[#171B16] text-[#D7FF3F]' : 'bg-[#EEF1E8] text-[#495244]'
+                    }`}
+                  >
+                    #{rowIdx + 1}
+                  </span>
+                )}
+                <span className="leading-snug">{row.name}</span>
+              </div>
+            </th>
+            {row.values.map((value, index) => {
+              const isZero = Number(value ?? 0) === 0;
+              return (
+                <td
+                  key={index}
+                  onDoubleClick={() => onCellDoubleClick?.(row, index)}
+                  title={`${row.name} · ${matrix.columns[index]}: ${money(value)} (Bấm đúp để xem hóa đơn)`}
+                  className={`cursor-pointer whitespace-nowrap py-2.5 text-right font-mono tabular-nums hover:bg-[#EEF5DD] ${compact ? 'px-2 text-[11px] xl:text-xs' : 'px-3 text-xs'} ${isZero ? 'text-[#A4AB9E]' : 'text-[#171B16]'}`}
                 >
-                  #{rowIdx + 1}
-                </span>
-              )}
-              <span className="leading-snug">{row.name}</span>
-            </div>
-          </th>
-          {row.values.map((value, index) => {
-            const isZero = Number(value ?? 0) === 0;
-            return (
-              <td
-                key={index}
-                onDoubleClick={() => onCellDoubleClick?.(row, index)}
-                title={`${row.name} · ${matrix.columns[index]}: ${money(value)} (Bấm đúp để xem hóa đơn)`}
-                className={`cursor-pointer whitespace-nowrap py-3 text-right font-mono tabular-nums hover:bg-[#EEF5DD] ${compact ? 'px-2 text-[11px] xl:text-xs' : 'px-3 text-xs'} ${isZero ? 'text-[#A4AB9E]' : 'text-[#171B16]'}`}
-              >
-                {fmt(value)}
-              </td>
-            );
-          })}
-          <td
-            title={`${row.name} · Tổng cộng: ${money(row.total)}`}
-            className={`whitespace-nowrap border-l border-[#E7EAE2] bg-[#F7F9F2] py-3 text-right font-mono font-bold tabular-nums text-[#171B16] ${compact ? 'px-3 text-[11px] xl:text-xs' : 'px-4 text-xs'}`}
-          >
-            {fmt(row.total)}
-          </td>
-        </tr>)}
-        <tr className="sticky bottom-0 border-t-2 border-[#B8C4A2] bg-[#F1F9DC] font-bold">
-          <th scope="row" className={`sticky left-0 bg-[#F1F9DC] py-3 text-left ${compact ? 'px-3 text-xs xl:text-sm' : 'px-4'}`}>TC</th>
-          {totals.map((value, index) => <td key={index} className={`whitespace-nowrap py-3 text-right font-mono tabular-nums ${compact ? 'px-2 text-[11px] xl:text-xs' : 'px-3 text-xs'}`}>{fmt(value)}</td>)}
-          <td className={`whitespace-nowrap border-l border-[#C9D6B0] bg-[#E8F4C8] py-3 text-right font-mono tabular-nums ${compact ? 'px-3 text-[11px] xl:text-xs' : 'px-4 text-xs'}`}>{fmt(grandTotal)}</td>
+                  {fmt(value)}
+                </td>
+              );
+            })}
+            <td
+              title={`${row.name} · Tổng cộng: ${money(row.total)}`}
+              className={`whitespace-nowrap border-l border-[#E7EAE2] bg-[#F7F9F2] py-2.5 text-right font-mono font-bold tabular-nums text-[#171B16] ${compact ? 'px-3 text-[11px] xl:text-xs' : 'px-4 text-xs'}`}
+            >
+              {fmt(row.total)}
+            </td>
+          </tr>
+          );
+        })}
+        <tr className="sticky bottom-0 z-10 border-t-2 border-[#B8C4A2] bg-[#F1F9DC] font-bold">
+          <th scope="row" className={`sticky left-0 z-20 whitespace-nowrap border-r border-[#C9D6B0] bg-[#F1F9DC] py-2.5 text-left ${compact ? 'px-3 text-xs xl:text-sm' : 'min-w-[210px] px-4'}`}>TC</th>
+          {totals.map((value, index) => <td key={index} className={`whitespace-nowrap py-2.5 text-right font-mono tabular-nums ${compact ? 'px-2 text-[11px] xl:text-xs' : 'px-3 text-xs'}`}>{fmt(value)}</td>)}
+          <td className={`whitespace-nowrap border-l border-[#C9D6B0] bg-[#E8F4C8] py-2.5 text-right font-mono tabular-nums ${compact ? 'px-3 text-[11px] xl:text-xs' : 'px-4 text-xs'}`}>{fmt(grandTotal)}</td>
         </tr>
       </tbody>
     </table>
@@ -353,22 +362,15 @@ function ReportsContent() {
     return overview.customers;
   }, [overview, peopleType, peoplePeriod]);
 
-  const top10ProductsRows = useMemo(() => {
-    if (!overview) return [];
-    return (overview.top10Products?.rows ?? overview.products.rows.slice(0, 10));
-  }, [overview]);
-
   const activeProductsMatrix: Matrix | undefined = useMemo(() => {
     if (!overview) return undefined;
     if (top10Only && overview.top10Products) return overview.top10Products;
     return overview.products;
   }, [overview, top10Only]);
 
-  const maxProductTotal = useMemo(() => {
-    return Math.max(1, ...top10ProductsRows.map((r) => Number(r.total || 0)));
-  }, [top10ProductsRows]);
-
-  const maxChart = Math.max(1, ...periods.flatMap((item) => [Number(item.income), Number(item.expense)]));
+  const rawMaxChart = Math.max(0, ...periods.flatMap((item) => [Number(item.income), Number(item.expense)]));
+  const periodAxis = useMemo(() => computeNiceAxis(rawMaxChart), [rawMaxChart]);
+  const maxChart = Math.max(1, periodAxis.maxAxis);
   const isSideBySidePeriod = mode === 'quarters' || mode === 'years';
 
   useEffect(() => {
@@ -595,29 +597,77 @@ function ReportsContent() {
             <h3 className="font-bold">Thu và chi theo kỳ ({mode === 'months' ? '12 Tháng' : mode === 'quarters' ? '4 Quý' : 'Các năm gần nhất'})</h3>
             <div
               ref={periodChartRef}
-              className={`mt-5 flex min-w-0 items-end border-b border-[#DADDD3] pb-1 ${
-                isSideBySidePeriod
-                  ? 'min-h-[12rem] flex-1 gap-1.5 overflow-hidden'
-                  : 'h-48 gap-2 overflow-x-auto'
+              className={`mt-5 flex min-w-0 items-stretch gap-2 ${
+                isSideBySidePeriod ? 'min-h-[12rem] flex-1' : ''
               }`}
             >
-              {periods.map((row) => (
-                <div key={row.label} className={`flex h-full flex-1 flex-col justify-end ${isSideBySidePeriod ? 'min-w-0' : 'min-w-[58px]'}`}>
-                  <div className="flex items-end justify-center gap-1" style={{ height: `${periodBarMaxPx + 10}px` }}>
-                    <div
-                      title={`${row.label} thu ${money(row.income)}`}
-                      className={`${periodBarWidthClass} rounded-t bg-[#8BBE43] transition-[height] duration-200`}
-                      style={{ height: `${Math.max(2, (Number(row.income) / maxChart) * periodBarMaxPx)}px` }}
-                    />
-                    <div
-                      title={`${row.label} chi ${money(row.expense)}`}
-                      className={`${periodBarWidthClass} rounded-t bg-[#3A5B61] transition-[height] duration-200`}
-                      style={{ height: `${Math.max(2, (Number(row.expense) / maxChart) * periodBarMaxPx)}px` }}
-                    />
+              {/* Cột trục Y (mốc tiền) */}
+              <div
+                className="flex w-14 shrink-0 flex-col-reverse justify-between text-right text-[11px] font-medium tabular-nums text-[#697165]"
+                style={{ height: `${periodBarMaxPx}px` }}
+              >
+                {periodAxis.ticks.map((tick) => (
+                  <span key={tick} className="leading-none">
+                    {formatAxisTick(tick)}
+                  </span>
+                ))}
+              </div>
+
+              {/* Khung lưới & các cột Thu/Chi */}
+              <div className={`flex-1 min-w-0 ${isSideBySidePeriod ? 'overflow-hidden' : 'overflow-x-auto'}`}>
+                <div className={isSideBySidePeriod ? 'w-full' : 'min-w-[640px]'}>
+                  <div className="relative" style={{ height: `${periodBarMaxPx}px` }}>
+                    {/* Đường lưới ngang nét đứt */}
+                    <div className="pointer-events-none absolute inset-0 flex flex-col-reverse justify-between">
+                      {periodAxis.ticks.map((tick, idx) => (
+                        <div
+                          key={tick}
+                          className={`w-full border-t ${
+                            idx === 0 ? 'border-[#D2D7CA]' : 'border-dashed border-[#E7EAE2]'
+                          }`}
+                        />
+                      ))}
+                    </div>
+
+                    {/* Các nhóm cột Thu / Chi */}
+                    <div className={`relative z-10 flex h-full items-end ${isSideBySidePeriod ? 'gap-1.5' : 'gap-2'}`}>
+                      {periods.map((row) => {
+                        const incomePx = Number(row.income) > 0 ? Math.max(2, (Number(row.income) / maxChart) * periodBarMaxPx) : 0;
+                        const expensePx = Number(row.expense) > 0 ? Math.max(2, (Number(row.expense) / maxChart) * periodBarMaxPx) : 0;
+                        return (
+                          <div
+                            key={row.label}
+                            className={`flex h-full flex-1 items-end justify-center gap-1 ${isSideBySidePeriod ? 'min-w-0' : 'min-w-[44px]'}`}
+                          >
+                            <div
+                              title={`${row.label} thu ${money(row.income)}`}
+                              className={`${periodBarWidthClass} rounded-t bg-[#8BBE43] transition-[height] duration-200`}
+                              style={{ height: `${incomePx}px` }}
+                            />
+                            <div
+                              title={`${row.label} chi ${money(row.expense)}`}
+                              className={`${periodBarWidthClass} rounded-t bg-[#3A5B61] transition-[height] duration-200`}
+                              style={{ height: `${expensePx}px` }}
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
-                  <span className="mt-1 truncate text-center text-xs">{mode === 'months' ? `T${row.label.slice(0, 2)}` : row.label}</span>
+
+                  {/* Nhãn trục X nằm gọn dưới đường trục 0 đ */}
+                  <div className={`mt-1.5 flex ${isSideBySidePeriod ? 'gap-1.5' : 'gap-2'}`}>
+                    {periods.map((row) => (
+                      <span
+                        key={row.label}
+                        className={`flex-1 truncate text-center text-xs font-medium text-[#37422C] ${isSideBySidePeriod ? 'min-w-0' : 'min-w-[44px]'}`}
+                      >
+                        {mode === 'months' ? `T${row.label.slice(0, 2)}` : row.label}
+                      </span>
+                    ))}
+                  </div>
                 </div>
-              ))}
+              </div>
             </div>
             <p className="mt-3 text-xs text-[#5E625A]"><span className="mr-4 text-[#598326]">■ Tổng Thu (Hóa đơn bán hàng)</span><span className="text-[#3A5B61]">■ Tổng Chi (Phiếu nhập hàng)</span></p>
           </section>
@@ -705,132 +755,35 @@ function ReportsContent() {
           />
         </div>
 
-        <div
-          data-testid="products-table-chart-layout"
-          className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,55fr)_minmax(0,45fr)] lg:items-stretch"
-        >
-          <MatrixTable
-            matrix={activeProductsMatrix}
-            firstLabel={top10Only ? 'Top 10 Sản phẩm (4 Quý)' : 'Sản phẩm'}
-            filter={productSearch}
-            compact
-            showRank
-            plainCurrency
-            unitNote="Đơn vị: VNĐ"
-            onCellDoubleClick={(row, column) => {
-              const startMonth = column * 3 + 1;
-              const endMonth = startMonth + 2;
+        <ProductsTopQuarterlySection
+          year={applied.year}
+          activeMatrix={activeProductsMatrix}
+          allProductsMatrix={overview.products}
+          productSearch={productSearch}
+          top10Only={top10Only}
+          onToggleTop10={() => setTop10Only((prev) => !prev)}
+          onCellDoubleClick={(row, quarterIndex) => {
+            if (quarterIndex === null) {
               openDrill({
-                label: `${row.name} · Q${column + 1}/${applied.year}`,
-                from: `${applied.year}-${String(startMonth).padStart(2, '0')}-01`,
-                to: `${applied.year}-${String(endMonth).padStart(2, '0')}-${dayEnd(applied.year, endMonth)}`,
+                label: `${row.name} · Năm ${applied.year}`,
+                from: `${applied.year}-01-01`,
+                to: `${applied.year}-12-31`,
                 kind: 'SALE',
                 productId: row.id ?? undefined,
               });
-            }}
-          />
-
-          {/* BIỂU ĐỒ THANH NGANG XẾP CHỒNG TOP 10 SẢN PHẨM THEO 4 QUÝ */}
-          <section
-            data-testid="top10-products-quarterly-chart"
-            aria-label="Biểu đồ Top 10 sản phẩm theo 4 quý"
-            className="flex h-full min-w-0 flex-col justify-between rounded-xl border border-[#DADDD3] bg-white p-5"
-          >
-            <div className="space-y-3">
-              <div>
-                <h3 className="font-bold text-base">
-                  Top 10 sản phẩm bán chạy theo 4 Quý — Năm {applied.year}
-                </h3>
-                <p className="mt-0.5 text-xs text-[#5E625A]">
-                  Biểu đồ thanh ngang xếp chồng tỷ trọng Q1–Q4 của 10 mặt hàng chủ lực
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-3.5 text-xs font-semibold">
-                {['Q1', 'Q2', 'Q3', 'Q4'].map((qLabel, qi) => (
-                  <span key={qLabel} className="inline-flex items-center gap-1.5">
-                    <span className="inline-block h-2.5 w-2.5 rounded-xs" style={{ backgroundColor: QUARTER_COLORS[qi] }} />
-                    {qLabel}
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            {top10ProductsRows.length === 0 ? (
-              <p className="mt-4 text-sm text-[#697165]">Không có dữ liệu sản phẩm trong năm {applied.year}.</p>
-            ) : (
-              <div className="mt-4 flex flex-1 flex-col justify-between gap-3">
-                {top10ProductsRows.map((row, idx) => {
-                  const rowTotal = Number(row.total ?? 0);
-                  const barPct = rowTotal > 0 ? Math.max(4, (rowTotal / maxProductTotal) * 100) : 0;
-                  const rowShare = totalAllProductsRev > 0 ? (rowTotal / totalAllProductsRev) * 100 : 0;
-                  return (
-                    <div key={row.id ?? row.name} className="space-y-1.5">
-                      <div className="flex items-baseline justify-between gap-2 text-xs">
-                        <div className="flex min-w-0 items-center gap-1.5">
-                          <span
-                            className={`inline-flex h-4.5 min-w-[22px] shrink-0 items-center justify-center rounded-full px-1 text-[10px] font-bold tabular-nums ${
-                              idx < 3 ? 'bg-[#171B16] text-[#D7FF3F]' : 'bg-[#EEF1E8] text-[#495244]'
-                            }`}
-                          >
-                            #{idx + 1}
-                          </span>
-                          <span className="truncate font-semibold text-[#171B16]" title={row.name}>
-                            {row.name}
-                          </span>
-                        </div>
-                        <div className="flex shrink-0 items-baseline gap-1.5 tabular-nums">
-                          <span className="font-mono font-bold text-[#171B16]" title={money(rowTotal)}>
-                            {moneyCompact(rowTotal)}
-                          </span>
-                          <span className="text-[10px] text-[#697165]">
-                            ({rowShare.toFixed(1).replace('.', ',')}%)
-                          </span>
-                        </div>
-                      </div>
-                      <div className="h-3.5 w-full overflow-hidden rounded-full bg-[#EEF1E8]">
-                        <div
-                          className="flex h-full overflow-hidden rounded-full transition-all duration-300"
-                          style={{ width: `${barPct}%` }}
-                        >
-                          {[0, 1, 2, 3].map((qi) => {
-                            const val = Number(row.values[qi] ?? 0);
-                            if (val <= 0 || rowTotal <= 0) return null;
-                            const segPct = (val / rowTotal) * 100;
-                            const startMonth = qi * 3 + 1;
-                            const endMonth = startMonth + 2;
-                            return (
-                              <button
-                                key={qi}
-                                type="button"
-                                onClick={() =>
-                                  openDrill({
-                                    label: `${row.name} · Q${qi + 1}/${applied.year}`,
-                                    from: `${applied.year}-${String(startMonth).padStart(2, '0')}-01`,
-                                    to: `${applied.year}-${String(endMonth).padStart(2, '0')}-${dayEnd(applied.year, endMonth)}`,
-                                    kind: 'SALE',
-                                    productId: row.id ?? undefined,
-                                  })
-                                }
-                                title={`#${idx + 1} ${row.name} — Q${qi + 1}/${applied.year}: ${money(val)} (${segPct.toFixed(1).replace('.', ',')}%)`}
-                                aria-label={`${row.name} Q${qi + 1} ${money(val)}`}
-                                className="h-full cursor-pointer border-r border-white/40 last:border-r-0 transition-opacity hover:opacity-80"
-                                style={{ width: `${segPct}%`, backgroundColor: QUARTER_COLORS[qi] }}
-                              />
-                            );
-                          })}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            <p className="mt-4 border-t border-[#EEF1E8] pt-2.5 text-[11px] text-[#697165]">
-              Rê chuột vào từng đoạn màu để xem doanh thu chi tiết Q1–Q4; bấm vào đoạn màu để mở danh sách hóa đơn.
-            </p>
-          </section>
-        </div>
+              return;
+            }
+            const startMonth = quarterIndex * 3 + 1;
+            const endMonth = startMonth + 2;
+            openDrill({
+              label: `${row.name} · Quý ${quarterIndex + 1}/${applied.year}`,
+              from: `${applied.year}-${String(startMonth).padStart(2, '0')}-01`,
+              to: `${applied.year}-${String(endMonth).padStart(2, '0')}-${dayEnd(applied.year, endMonth)}`,
+              kind: 'SALE',
+              productId: row.id ?? undefined,
+            });
+          }}
+        />
       </section>
         );
       })()}

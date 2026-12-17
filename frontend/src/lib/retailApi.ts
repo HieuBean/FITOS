@@ -228,6 +228,7 @@ export interface RetailOrderDto {
   customerId: number;
   customerName?: string | null;
   customerPhone?: string | null;
+  shippingAddress?: string | null;
   customerIsVip?: boolean;
   customerVipLabel?: string | null;
   subtotalAmount: number;
@@ -289,6 +290,7 @@ export interface ReceiptDto {
   cashierName?: string | null;
   customerName?: string | null;
   customerPhone?: string | null;
+  shippingAddress?: string | null;
   customerIsVip?: boolean;
   customerVipLabel?: string | null;
   items: RetailOrderItemDto[];

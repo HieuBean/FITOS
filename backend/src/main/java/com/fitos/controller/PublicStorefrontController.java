@@ -95,6 +95,7 @@ public class PublicStorefrontController {
             String fullName,
             String phone,
             String email,
+            String address,
             VipStatus vip
     ) {}
 
@@ -143,18 +144,18 @@ public class PublicStorefrontController {
             return authCust.get();
         }
         if (phone == null || phone.isBlank()) {
-            return new CustomerVipLookup(false, null, null, null, null,
+            return new CustomerVipLookup(false, null, null, null, null, null,
                     PromotionService.buildVipStatus(BigDecimal.ZERO, 0, false));
         }
         String cleanPhone = phone.trim();
         Optional<Customer> found = customerRepository.findByPhoneAndStudioId(cleanPhone, studioId);
         if (found.isEmpty()) {
-            return new CustomerVipLookup(false, null, null, cleanPhone, null,
+            return new CustomerVipLookup(false, null, null, cleanPhone, null, null,
                     PromotionService.buildVipStatus(BigDecimal.ZERO, 0, false));
         }
         Customer c = found.get();
         VipStatus vip = promotionService.getCustomerVipStatus(studioId, c.getId());
-        return new CustomerVipLookup(true, c.getId(), c.getFullName(), c.getPhone(), c.getEmail(), vip);
+        return new CustomerVipLookup(true, c.getId(), c.getFullName(), c.getPhone(), c.getEmail(), c.getAddress(), vip);
     }
 
     @PostMapping("/preview")
@@ -202,14 +203,22 @@ public class PublicStorefrontController {
             Customer customer = resolveOrCreateCheckoutCustomer(studioId, req);
             String method = (req.paymentMethod() == null || req.paymentMethod().isBlank())
                     ? "BANK_TRANSFER" : req.paymentMethod();
-            String combinedNote = buildOrderNote(req.address(), req.notes());
+            String effectiveAddress = (req.address() != null && !req.address().isBlank())
+                    ? req.address().trim()
+                    : (customer.getAddress() != null && !customer.getAddress().isBlank()
+                        ? customer.getAddress().trim()
+                        : null);
+            String cleanNote = (req.notes() != null && !req.notes().isBlank())
+                    ? req.notes().trim()
+                    : "Đặt hàng trực tuyến trên trang Khách hàng FITOS";
 
             RetailOrderCreateRequest orderReq = RetailOrderCreateRequest.builder()
                     .customerId(customer.getId())
                     .items(req.items())
                     .discountCode(req.discountCode())
                     .paymentMethod(method)
-                    .notes(combinedNote)
+                    .shippingAddress(effectiveAddress)
+                    .notes(cleanNote)
                     .clientRequestId(req.clientRequestId())
                     .autoSettle(false)
                     .build();
@@ -292,6 +301,7 @@ public class PublicStorefrontController {
                         c.getFullName(),
                         c.getPhone(),
                         c.getEmail(),
+                        c.getAddress(),
                         promotionService.getCustomerVipStatus(studioId, c.getId())
                 ));
     }
@@ -324,7 +334,12 @@ public class PublicStorefrontController {
         if (auth != null && auth.getPrincipal() instanceof UserPrincipal principal) {
             Optional<Customer> byUser = customerRepository.findByUserIdAndStudioId(principal.getId(), studioId);
             if (byUser.isPresent()) {
-                return byUser.get();
+                Customer c = byUser.get();
+                if (req.address() != null && !req.address().isBlank() && (c.getAddress() == null || c.getAddress().isBlank())) {
+                    c.setAddress(req.address().trim());
+                    customerRepository.save(c);
+                }
+                return c;
             }
         }
 

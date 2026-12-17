@@ -50,6 +50,7 @@ public class InvoiceService {
     private static final String FIELDS = """
             SELECT o.id, o.order_reference, o.order_type,
                    c.id AS customer_id, c.full_name, c.phone,
+                   COALESCE(NULLIF(o.shipping_address, ''), c.address) AS shipping_address,
                    COALESCE(o.confirmed_by_code, se.employee_code, CASE WHEN u.id IS NOT NULL THEN COALESCE(u.employee_code, 'NV-' || LPAD(u.id::text, 4, '0')) ELSE NULL END) AS employee_code,
                    COALESCE(o.confirmed_by_name, se.full_name, u.full_name, 'Chưa xác định') employee_name,
                    o.subtotal_amount, o.discount_amount, o.discount_code, o.discount_reason,
@@ -62,7 +63,8 @@ public class InvoiceService {
             """;
 
     private record RawSummary(Long id, String reference, String type, Long customerId, String customerName,
-                              String customerPhone, String employeeCode, String employeeName, BigDecimal subtotal, BigDecimal discount,
+                              String customerPhone, String shippingAddress, String employeeCode, String employeeName,
+                              BigDecimal subtotal, BigDecimal discount,
                               String discountCode, String discountReason, BigDecimal total, BigDecimal returned,
                               String notes, Timestamp at) {}
 
@@ -192,6 +194,7 @@ public class InvoiceService {
         List<Summary> returns = jdbc.query("""
                 SELECT r.id, r.order_reference, r.order_type,
                        c.id AS customer_id, c.full_name, c.phone,
+                       COALESCE(NULLIF(r.shipping_address, ''), c.address) AS shipping_address,
                        CASE WHEN u.id IS NOT NULL THEN COALESCE(u.employee_code, 'NV-' || LPAD(u.id::text, 4, '0')) ELSE NULL END AS employee_code,
                        COALESCE(u.full_name,'Chưa xác định') employee_name,
                        r.subtotal_amount, r.discount_amount, r.discount_code, r.discount_reason,
@@ -219,6 +222,9 @@ public class InvoiceService {
                 y = writePdfLine(cs, font, 10, 36, y, "Khách hàng: " + inv.customerName()
                         + (inv.customerPhone() != null ? " (" + inv.customerPhone() + ")" : "")
                         + (inv.customerIsVip() ? " - [" + inv.customerVipLabel() + "]" : ""));
+                if (inv.shippingAddress() != null && !inv.shippingAddress().isBlank()) {
+                    y = writePdfLine(cs, font, 10, 36, y, "Địa chỉ nhận hàng: " + inv.shippingAddress());
+                }
                 String empDisplay = (inv.employeeCode() != null ? "[" + inv.employeeCode() + "] " : "") + inv.employeeName();
                 y = writePdfLine(cs, font, 10, 36, y, "Nhân viên xác nhận: " + empDisplay);
                 y = writePdfLine(cs, font, 10, 36, y - 6, "-----------------------------------------------------------------------------------------");
@@ -304,6 +310,7 @@ public class InvoiceService {
                 rs.getLong("customer_id"),
                 rs.getString("full_name"),
                 rs.getString("phone"),
+                rs.getString("shipping_address"),
                 rs.getString("employee_code"),
                 rs.getString("employee_name"),
                 rs.getBigDecimal("subtotal_amount"),
@@ -328,6 +335,7 @@ public class InvoiceService {
                 r.customerId(),
                 r.customerName(),
                 r.customerPhone(),
+                r.shippingAddress(),
                 vip != null && vip.isVip(),
                 vip != null ? vip.vipLabel() : "Thành viên",
                 r.employeeCode(),

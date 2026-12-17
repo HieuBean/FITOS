@@ -95,6 +95,10 @@ public class Order {
     @Column(name = "preferred_payment_method", length = 30)
     private String preferredPaymentMethod;
 
+    /** Địa chỉ nhận hàng gắn trực tiếp với đơn hàng / hóa đơn. */
+    @Column(name = "shipping_address", length = 255)
+    private String shippingAddress;
+
     @Column(columnDefinition = "TEXT")
     private String notes;
 

@@ -1651,6 +1651,11 @@ export function CustomerOrderHistoryModal({
                       {activeOrder.customerName || 'Khách hàng'}
                       {activeOrder.customerPhone ? ` · ${activeOrder.customerPhone}` : ''}
                     </p>
+                    {activeOrder.shippingAddress && (
+                      <p className="text-[11px] text-[#5E625A] mt-0.5 max-w-[260px] ml-auto">
+                        📍 {activeOrder.shippingAddress}
+                      </p>
+                    )}
                   </div>
                 </div>
 
@@ -1981,14 +1986,17 @@ const FITNESS_GOALS = [
 export function CustomerProfilePanel({
   user,
   vipStatus,
+  onProfileSaved,
 }: {
   user: User | null;
   vipStatus: VipStatusDto | null;
+  onProfileSaved?: (updated: { fullName: string; phone: string; address: string }) => void;
 }) {
   const [form, setForm] = useState({
     fullName: '',
     phone: '',
     email: '',
+    address: '',
     dob: '',
     gender: '',
     fitnessGoal: '',
@@ -2012,6 +2020,7 @@ export function CustomerProfilePanel({
           fullName: data.fullName ?? '',
           phone: data.phone ?? '',
           email: data.email ?? '',
+          address: data.customer?.address ?? '',
           dob: data.customer?.dob ?? '',
           gender: data.customer?.gender ?? '',
           fitnessGoal: data.customer?.fitnessGoal ?? '',
@@ -2053,11 +2062,17 @@ export function CustomerProfilePanel({
       await api.put('/profile/me', {
         fullName: form.fullName.trim(),
         phone: form.phone.trim() || null,
+        address: form.address.trim() || null,
         dob: form.dob || null,
         gender: form.gender || null,
         fitnessGoal: form.fitnessGoal || null,
         emergencyContactName: form.emergencyContactName || null,
         emergencyContactPhone: form.emergencyContactPhone || null,
+      });
+      onProfileSaved?.({
+        fullName: form.fullName.trim(),
+        phone: form.phone.trim(),
+        address: form.address.trim(),
       });
       setNotice('✓ Đã lưu cập nhật hồ sơ cá nhân thành công.');
     } catch (err: any) {
@@ -2148,6 +2163,19 @@ export function CustomerProfilePanel({
                   readOnly
                   value={form.email}
                   className="w-full border border-[#DADCD3] rounded-xl px-3.5 py-2.5 mt-1 text-sm bg-[#F5F5F0] text-[#5E625A]"
+                />
+              </label>
+
+              <label className="block text-xs font-semibold text-[#5E625A]">
+                Địa chỉ nhận hàng mặc định
+                <input
+                  type="text"
+                  data-testid="profile-address-input"
+                  value={form.address}
+                  onChange={(e) => setForm({ ...form, address: e.target.value })}
+                  placeholder="VD: 123 Nguyễn Trãi, Quận 5, TP.HCM"
+                  maxLength={255}
+                  className="w-full border border-[#DADCD3] rounded-xl px-3.5 py-2.5 mt-1 text-sm text-[#111310]"
                 />
               </label>
 

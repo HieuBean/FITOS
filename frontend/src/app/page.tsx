@@ -69,6 +69,7 @@ interface CustomerVipLookup {
   fullName?: string | null;
   phone?: string | null;
   email?: string | null;
+  address?: string | null;
   vip: VipStatusDto;
 }
 
@@ -230,6 +231,7 @@ export default function CustomerStorefrontPage() {
         setCustomerPhone((prev) => prev || data.loggedInCustomer?.phone || '');
         setVipLookupPhone((prev) => prev || data.loggedInCustomer?.phone || '');
         setCustomerEmail((prev) => prev || data.loggedInCustomer?.email || '');
+        setCustomerAddress((prev) => prev || data.loggedInCustomer?.address || '');
       }
     } catch (err: any) {
       if (!silent) {
@@ -425,6 +427,7 @@ export default function CustomerStorefrontPage() {
         if (res.data.found && res.data.fullName) {
           setCustomerName((prev) => prev || res.data.fullName || '');
           if (res.data.email) setCustomerEmail((prev) => prev || res.data.email || '');
+          if (res.data.address) setCustomerAddress((prev) => prev || res.data.address || '');
         }
         if (!silent) {
           if (res.data.vip?.isVip) {
@@ -1241,7 +1244,18 @@ export default function CustomerStorefrontPage() {
             onSwitchTab={switchHubTab}
           />
         ) : activeTab === 'profile' ? (
-          <CustomerProfilePanel user={user} vipStatus={effectiveVip} />
+          <CustomerProfilePanel
+            user={user}
+            vipStatus={effectiveVip}
+            onProfileSaved={(updated) => {
+              if (updated.fullName) setCustomerName(updated.fullName);
+              if (updated.phone) {
+                setCustomerPhone(updated.phone);
+                setVipLookupPhone(updated.phone);
+              }
+              setCustomerAddress(updated.address);
+            }}
+          />
         ) : (
           <>
             {/* Dải tóm tắt cá nhân hóa khi Khách hàng / Hội viên đã đăng nhập */}
@@ -2928,6 +2942,11 @@ export default function CustomerStorefrontPage() {
                   <p className="font-bold text-sm text-[#111310]">
                     {completedOrder.customerName} ({completedOrder.customerPhone})
                   </p>
+                  {completedOrder.shippingAddress && (
+                    <p className="text-xs text-[#5E625A] mt-0.5">
+                      📍 Địa chỉ nhận hàng: <span className="font-semibold text-[#111310]">{completedOrder.shippingAddress}</span>
+                    </p>
+                  )}
                 </div>
                 {completedOrder.customerIsVip && (
                   <span className="bg-[#171A16] text-[#D7FF3F] font-extrabold px-3 py-1 rounded-full">

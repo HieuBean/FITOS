@@ -686,6 +686,11 @@ function RetailOrders() {
                       {selectedDetail.customerPhone && (
                         <p className="text-[11px] text-[#5E625A] tabular-nums">{selectedDetail.customerPhone}</p>
                       )}
+                      {selectedDetail.shippingAddress && (
+                        <p className="mt-1 text-[11px] text-[#5E625A] leading-snug">
+                          📍 {selectedDetail.shippingAddress}
+                        </p>
+                      )}
                     </div>
                     <div className="rounded-xl border border-[#E5E7DF] bg-white p-3">
                       <p className="text-[10px] font-bold uppercase text-[#5E625A]">Nhân viên xác nhận</p>
@@ -1060,6 +1065,7 @@ function RetailOrders() {
               <div className="py-2 text-xs text-[#5E625A] space-y-0.5">
                 <p>Khách: {receipt.customerName || '—'}</p>
                 {receipt.customerPhone && <p>ĐT: {receipt.customerPhone}</p>}
+                {receipt.shippingAddress && <p>Địa chỉ: {receipt.shippingAddress}</p>}
                 <p>
                   NV xác nhận:{' '}
                   <strong className="text-[#111310]">

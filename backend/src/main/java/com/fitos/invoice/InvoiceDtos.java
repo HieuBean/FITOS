@@ -29,6 +29,7 @@ public final class InvoiceDtos {
 
     public record Summary(Long id, String reference, String orderType,
                           Long customerId, String customerName, String customerPhone,
+                          String shippingAddress,
                           boolean customerIsVip, String customerVipLabel,
                           String employeeCode, String employeeName,
                           BigDecimal subtotalAmount, BigDecimal discountAmount,

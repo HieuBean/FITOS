@@ -58,6 +58,10 @@ public class ProfileService {
             if (req.phone() != null) {
                 customer.setPhone(req.phone().trim());
             }
+            if (req.address() != null) {
+                String trimmedAddr = req.address().trim();
+                customer.setAddress(trimmedAddr.isEmpty() ? null : trimmedAddr);
+            }
             customer.setDob(req.dob());
             if (req.gender() != null) {
                 customer.setGender(req.gender());
@@ -94,6 +98,7 @@ public class ProfileService {
                 .toList();
         CustomerProfile customerProfile = customer == null ? null : new CustomerProfile(
                 customer.getId(), customer.getFullName(), customer.getPhone(), customer.getEmail(),
+                customer.getAddress(),
                 customer.getDob(), customer.getGender(), customer.getFitnessGoal(),
                 customer.getEmergencyContactName(), customer.getEmergencyContactPhone());
         return new ProfileResponse(user.getId(), user.getEmail(), user.getFullName(), user.getPhone(),

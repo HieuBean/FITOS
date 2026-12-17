@@ -28,6 +28,7 @@ public final class ProfileDtos {
             String fullName,
             String phone,
             String email,
+            String address,
             LocalDate dob,
             String gender,
             String fitnessGoal,
@@ -40,6 +41,7 @@ public final class ProfileDtos {
             @NotBlank(message = "Họ tên không được để trống")
             @Size(max = 100) String fullName,
             @Size(max = 20) String phone,
+            @Size(max = 255) String address,
             LocalDate dob,
             @Size(max = 20) String gender,
             @Size(max = 50) String fitnessGoal,

@@ -12,6 +12,7 @@ interface Invoice {
   customerId?: number;
   customerName: string;
   customerPhone?: string | null;
+  shippingAddress?: string | null;
   customerIsVip?: boolean;
   customerVipLabel?: string | null;
   employeeCode?: string | null;
@@ -571,6 +572,11 @@ function InvoiceExplorer() {
                   {detail.invoice.customerIsVip && (
                     <span className="ml-2 inline-block rounded bg-[#171A16] px-2 py-0.5 text-[10px] font-bold text-[#D7FF3F]">
                       👑 {detail.invoice.customerVipLabel || 'KH VIP'}
+                    </span>
+                  )}
+                  {detail.invoice.shippingAddress && (
+                    <span className="mt-1 block text-xs text-[#5E625A]">
+                      📍 Địa chỉ: <strong className="font-semibold text-[#111310]">{detail.invoice.shippingAddress}</strong>
                     </span>
                   )}
                 </p>

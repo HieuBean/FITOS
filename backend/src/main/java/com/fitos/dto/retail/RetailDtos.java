@@ -200,6 +200,8 @@ public final class RetailDtos {
         private String paymentMethod;
         @DecimalMin(value = "0")
         private BigDecimal cashReceived;
+        @Size(max = 255)
+        private String shippingAddress;
         @Size(max = 1000)
         private String notes;
         @Size(max = 64)
@@ -296,6 +298,7 @@ public final class RetailDtos {
         private Long customerId;
         private String customerName;
         private String customerPhone;
+        private String shippingAddress;
         private boolean customerIsVip;
         private String customerVipLabel;
         private BigDecimal subtotalAmount;
@@ -336,6 +339,7 @@ public final class RetailDtos {
         private String cashierName;
         private String customerName;
         private String customerPhone;
+        private String shippingAddress;
         private boolean customerIsVip;
         private String customerVipLabel;
         private List<RetailOrderItemResponse> items;

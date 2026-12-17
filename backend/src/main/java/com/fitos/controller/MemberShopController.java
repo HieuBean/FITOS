@@ -158,6 +158,7 @@ public class MemberShopController {
                 .items(req.items())
                 .discountCode(req.discountCode())
                 .paymentMethod(method)
+                .shippingAddress(customer.getAddress())
                 .notes(req.notes())
                 .clientRequestId(req.clientRequestId())
                 .autoSettle(false)
